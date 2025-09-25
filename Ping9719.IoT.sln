@@ -1,0 +1,60 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.13.35806.99
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Ping9719.IoT", "Ping9719.IoT\Ping9719.IoT.csproj", "{4E6D2B30-3EC8-40D7-81E5-994D56759D8D}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ConsoleTest", "ConsoleTest\ConsoleTest.csproj", "{48A118DD-D872-4811-8EAE-0EFBEE83DB44}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Ping9719.IoT.WPF", "Ping9719.IoT.WPF\Ping9719.IoT.WPF.csproj", "{F5ADBF33-3938-4C9D-AFEF-FA3AC9C7E24F}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Ping9719.IoT.Avalonia", "Ping9719.IoT.Avalonia\Ping9719.IoT.Avalonia.csproj", "{AF0BE4A6-4D68-49BE-BCE1-3CE2A4614D1A}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PLC-test", "PLC-test\PLC-test.csproj", "{5C88DC3D-C108-4D73-A7C5-5AE8C3410606}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "方案項目", "方案項目", "{8DDC4786-5FC8-F15C-1CA5-9F41FD4BEB75}"
+	ProjectSection(SolutionItems) = preProject
+		appsettings.json = appsettings.json
+	EndProjectSection
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PLC-ver1", "PLC-ver1\PLC-ver1.csproj", "{5675A9B4-0670-497E-BFA3-1AB6D00B842D}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{4E6D2B30-3EC8-40D7-81E5-994D56759D8D}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{4E6D2B30-3EC8-40D7-81E5-994D56759D8D}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{4E6D2B30-3EC8-40D7-81E5-994D56759D8D}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{4E6D2B30-3EC8-40D7-81E5-994D56759D8D}.Release|Any CPU.Build.0 = Release|Any CPU
+		{48A118DD-D872-4811-8EAE-0EFBEE83DB44}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{48A118DD-D872-4811-8EAE-0EFBEE83DB44}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{48A118DD-D872-4811-8EAE-0EFBEE83DB44}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{48A118DD-D872-4811-8EAE-0EFBEE83DB44}.Release|Any CPU.Build.0 = Release|Any CPU
+		{F5ADBF33-3938-4C9D-AFEF-FA3AC9C7E24F}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{F5ADBF33-3938-4C9D-AFEF-FA3AC9C7E24F}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{F5ADBF33-3938-4C9D-AFEF-FA3AC9C7E24F}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{F5ADBF33-3938-4C9D-AFEF-FA3AC9C7E24F}.Release|Any CPU.Build.0 = Release|Any CPU
+		{AF0BE4A6-4D68-49BE-BCE1-3CE2A4614D1A}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{AF0BE4A6-4D68-49BE-BCE1-3CE2A4614D1A}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{AF0BE4A6-4D68-49BE-BCE1-3CE2A4614D1A}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{AF0BE4A6-4D68-49BE-BCE1-3CE2A4614D1A}.Release|Any CPU.Build.0 = Release|Any CPU
+		{5C88DC3D-C108-4D73-A7C5-5AE8C3410606}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{5C88DC3D-C108-4D73-A7C5-5AE8C3410606}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{5C88DC3D-C108-4D73-A7C5-5AE8C3410606}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{5C88DC3D-C108-4D73-A7C5-5AE8C3410606}.Release|Any CPU.Build.0 = Release|Any CPU
+		{5675A9B4-0670-497E-BFA3-1AB6D00B842D}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{5675A9B4-0670-497E-BFA3-1AB6D00B842D}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{5675A9B4-0670-497E-BFA3-1AB6D00B842D}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{5675A9B4-0670-497E-BFA3-1AB6D00B842D}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ExtensibilityGlobals) = postSolution
+		SolutionGuid = {255FB4CB-AF9B-4D1D-B5FC-B9C55DBC3ABC}
+	EndGlobalSection
+EndGlobal

@@ -1,0 +1,276 @@
+﻿using Microsoft.Data.SqlClient;
+using Microsoft.IdentityModel.Tokens;
+using Ping9719.IoT;
+using Ping9719.IoT.PLC;
+using System.Data;
+using static PLC_ver1.Program;
+
+namespace PLC_ver1
+{
+    public partial class MainForm : Form
+    {
+        //publib宣告程式中常用的變數
+        public static MitsubishiMcClient client;
+        public TaskInfo _taskInfo = null;
+        public string plcIp;
+        public int plcPort;
+        public int loopInterval;
+        public string userId;
+        public string compid;
+        public string siteid;
+        public int plcAction;
+        public int errorLoopInterval;
+        public bool pcUsing = false;
+        public LogHelper log = new LogHelper();
+
+        public string testMsg = "";
+
+        //資料庫連線
+        private SqlConnection conn;
+        public MainForm()
+        {
+            InitializeComponent();
+
+            //config中的參數設定
+            plcIp = ConfigurationHelper.GetPLCIP();
+            plcPort = ConfigurationHelper.GetPLCPort();
+            loopInterval = ConfigurationHelper.GetLoopInterval();
+            userId = ConfigurationHelper.GetUserId();
+            compid = ConfigurationHelper.GetCompId();
+            siteid = ConfigurationHelper.GetSiteId();
+            errorLoopInterval = ConfigurationHelper.GetErrorLoopInterval();
+            plcAction = 0; //先讓"PLC目前動作" 為"非1"(沒有在吸盤作用)
+
+            //PLC連線
+            client = new MitsubishiMcClient(MitsubishiVersion.A_1E, plcIp, plcPort, 3000);
+
+            //根據連接字串連線資料庫並開啟
+            string connStr = ConfigurationHelper.GetConnectionString();
+            conn = new SqlConnection(connStr);
+            conn.Open();
+
+            //嘗試連線PLC
+            IoTResult result = client.Open();
+            if (result.IsSucceed)
+            {                           
+                Reset();
+                getAllPLCData();
+                pcUsing = client.ReadBoolean("M4000").Value;
+                //主流程Timer設定
+                ioTimer.Interval = loopInterval; //每"指定時間"讀一次
+                ioTimer.Tick += PLCRead; //綁定事件
+                ioTimer.Start();  //啟動 Timer
+
+                //吸盤Timer設定
+                suckerTimer.Interval = loopInterval; //每"指定時間"讀一次
+                suckerTimer.Tick += SuckerRead; //綁定事件
+
+                //讀取error的Timer設定
+                errorTimer.Interval = errorLoopInterval; //每"指定時間"讀一次
+                errorTimer.Tick += ErrorRead;
+            }
+
+        }
+        public void PLCRead(object sender, EventArgs e)
+        {
+                    
+            getAllPLCData();
+            bool error = client.ReadBoolean("M150").Value;
+            if (error)
+            {
+                var errors = PlcErrorMessages.ReadAllError();
+                HandlePlcError(errors);
+                return;
+            }
+            else
+            {
+                try
+                {
+                    HandlePlcNormal_Start();
+                    HandlePlcNormal();
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show("錯誤：" + ex.Message);
+                }
+            }
+
+        }
+     
+        public bool suckerWorking = false; //吸盤是否正在作業用的flag(避免重複寫入)
+        public void SuckerRead(object sender, EventArgs e)
+        {
+            var suckerAddress = MappingManager.suckerConfig;
+            getAllPLCData();
+            //在吸盤事件中一樣要注意有沒有錯誤發生。
+            bool error = client.ReadBoolean("M150").Value;
+            bool suckerReady = client.ReadBoolean(suckerAddress.suckerReady).Value;
+            if (error)
+            {
+                var errors = PlcErrorMessages.ReadAllError();
+                HandlePlcError(errors);
+                return;
+            }
+            else if(!suckerReady)
+            {
+                return;
+            }
+            else
+            {
+                //手動單的情況(傑群基本不會跑到這裡，因為他們手動單不跑自動吸盤)
+                if (_taskInfo.asrstype == "0" && _taskInfo.alrqty != _taskInfo.qty)
+                {
+                    //根據車輛來啟動吸盤到車吸料
+                    if (_taskInfo.agvid == "car1" && !suckerWorking)
+                    {
+                        tbTestMsg.Text += "啟動吸盤M1410\r\n";
+                        ConfirmActivate(suckerAddress.oneToThree); //確保啟動吸盤到車一吸料
+                        plcAction = 1; //PLC動作變為1(吸盤做動)                     
+                    }
+                    else if (_taskInfo.agvid == "car2" && !suckerWorking)
+                    {
+                        tbTestMsg.Text += "啟動吸盤M1411\r\n";
+                        ConfirmActivate(suckerAddress.twoToThree); //確保啟動吸盤到車二吸料
+                        plcAction = 1; //PLC動作變為1(吸盤做動)
+                    }
+                    
+
+                    //看是否完成來執行邏輯
+                    bool finishOnce = client.ReadBoolean(suckerAddress.finishOnce).Value;
+                    if (finishOnce)
+                    {
+                        suckerTimer.Stop(); //停用吸盤事件，因為要回主Loop
+                        _taskInfo.alrqty++; //完成數量+1
+
+                        tbCount.Text += "吸盤完成動作!    " + "已完成數量 : " + _taskInfo.alrqty.ToString() + (_taskInfo.movetype == 1 ? "入庫數量" : "出庫數量") + (_taskInfo.alrqty == _taskInfo.qty ? "完成" : "未完成") + "\r\n";
+                        suckerWorking = false; //吸盤完成所以把此變數變為false，才有辦法再下啟動吸盤
+                        //若還沒達到這單需要的數量的情況
+                        if (_taskInfo.alrqty != _taskInfo.qty)
+                        {
+                            UpdateOrderAlrqty(_taskInfo.qty, _taskInfo.alrqty, _taskInfo.wcstono, _taskInfo.wcstosno, _taskInfo.movetype.Value); //更新Order表的資訊
+                            ioTimer.Start(); //重啟主事件
+                            return;
+                        }
+                        //已經完成這單所需數量的情況
+                        else if (_taskInfo.alrqty == _taskInfo.qty)
+                        {
+                            UpdateOrderAlrqty(_taskInfo.qty, _taskInfo.alrqty, _taskInfo.wcstono, _taskInfo.wcstosno, _taskInfo.movetype.Value); //更新Order表的資訊
+                            Reset();
+                            plcAction = 0; //把PLC目前動作變回0(非吸盤動作)
+                            ioTimer.Start(); //重回主事件。
+                        }
+                    }
+                }
+                //自動單的情況
+                else if (_taskInfo.asrstype == "1" && _taskInfo.alrqty != _taskInfo.qty)
+                {
+                    #region --- 根據車輛來啟動吸盤 ---
+                    //車一到車二
+                    if (_taskInfo.agvid == "car1" && _taskInfo.agvidin == "car2" && !suckerWorking)
+                    {
+                        tbTestMsg.Text = "啟動吸盤M1003\r\n";
+                        ConfirmActivate(suckerAddress.oneToTwo); //啟動吸盤
+                        plcAction = 1; //PLC動作變為1(吸盤做動)
+                        suckerWorking = true;
+                    }
+                    //車二到車一
+                    else if (_taskInfo.agvid == "car2" && _taskInfo.agvidin == "car1" && !suckerWorking)
+                    {
+                        tbTestMsg.Text = "啟動吸盤M1004\r\n";
+                        ConfirmActivate(suckerAddress.twoToOne); //啟動吸盤
+                        plcAction = 1; //PLC動作變為1(吸盤做動)
+                        suckerWorking = true;
+                    }
+                    //車一到車三
+                    else if (_taskInfo.agvid == "car1" && _taskInfo.agvidin == "car3" && !suckerWorking)
+                    {
+                        tbTestMsg.Text += "啟動吸盤M1410\r\n";
+                        ConfirmActivate(suckerAddress.oneToThree); 
+                        plcAction = 1; //PLC動作變為1(吸盤做動)
+                        suckerWorking = true;
+                    }
+                    //車二到車三
+                    else if (_taskInfo.agvid == "car2" && _taskInfo.agvidin == "car3" && !suckerWorking)
+                    {
+                        tbTestMsg.Text += "啟動吸盤M1411\r\n";
+                        ConfirmActivate(suckerAddress.twoToThree);
+                        plcAction = 1; //PLC動作變為1(吸盤做動)
+                        suckerWorking = true;
+                    }
+                    #endregion --- 根據車輛來啟動吸盤 ---
+
+                    bool finishOnce = client.ReadBoolean(suckerAddress.finishOnce).Value;
+                    if (finishOnce)
+                    {
+                        _taskInfo.alrqty++; //完成數量+1
+                        log.WriteWCSLog(_taskInfo, conn, "吸盤完成一次"); // 吸盤完成後要寫一次log
+                        tbCount.Text += "吸盤完成動作!    " + "已完成數量 : " + _taskInfo.alrqty.ToString() + (_taskInfo.movetype == 1 ? "入庫數量" : "出庫數量") + (_taskInfo.alrqty == _taskInfo.qty ? "完成" : "未完成") + "\r\n";
+                        suckerWorking = false; //吸盤完成所以把此變數變為false，才有辦法再下啟動吸盤
+                        //若還沒達到這單需要的數量的情況
+                        if (_taskInfo.alrqty != _taskInfo.qty)
+                        {
+                            UpdateOrderAlrqty(_taskInfo.qty, _taskInfo.alrqty, _taskInfo.wcstono, _taskInfo.wcstosno, _taskInfo.movetype.Value); //更新Order表的資訊
+                            return;
+                        }
+                        //已經完成這單所需數量的情況
+                        else if (_taskInfo.alrqty == _taskInfo.qty)
+                        {
+                            log.WriteWCSLog(_taskInfo, conn, "工單完成"); // 工單完成後要寫一次log
+                            UpdateOrderAlrqty(_taskInfo.qty, _taskInfo.alrqty, _taskInfo.wcstono, _taskInfo.wcstosno, _taskInfo.movetype.Value); //更新Order表的資訊
+                            Reset(); //把一些IO寫回預設狀況
+                            plcAction = 0; //把PLC目前動作變回0(非吸盤動作)
+                            suckerTimer.Stop(); //停止監聽吸盤的事件。
+                            ioTimer.Start(); //重回主事件。
+                        }
+                    }
+                }
+            }
+        }
+
+        public void ErrorRead(object sender, EventArgs e)
+        {
+            bool error = client.ReadBoolean("M150").Value;
+            if (error)
+            {
+                var errors = PlcErrorMessages.ReadAllError();
+                HandlePlcError(errors);
+                return;
+            }
+        }
+
+        private void button1_Click(object sender, EventArgs e)
+        {
+            if(_taskInfo.agvid == "car1")
+            {
+                client.Write("M4001", true);
+            }
+            else
+            {
+                client.Write("M4002", true);
+            }                
+        }
+
+        private void button2_Click(object sender, EventArgs e)
+        {
+            //shouldRefreshDGV = true;
+            client.Write("M4003", true);
+        }
+
+        private void button3_Click(object sender, EventArgs e)
+        {
+            if (_taskInfo.agvid == "car1")
+            {
+                client.Write("M4004", true);
+            }
+            else if (_taskInfo.agvid == "car2")
+            {
+                client.Write("M4005", true);
+            }
+        }
+
+        private void btn_PLCRead_Click(object sender, EventArgs e)
+        {
+            getAllPLCData();
+        }
+    }
+}
