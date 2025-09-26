@@ -100,6 +100,7 @@ namespace PLC_ver1
         public bool suckerWorking = false; //吸盤是否正在作業用的flag(避免重複寫入)
         public void SuckerRead(object sender, EventArgs e)
         {
+            tbTestMsg.Text += "在吸盤事件中剛開始\r\n";
             var suckerAddress = MappingManager.suckerConfig;
             getAllPLCData();
             //在吸盤事件中一樣要注意有沒有錯誤發生。
@@ -200,6 +201,7 @@ namespace PLC_ver1
                     #endregion --- 根據車輛來啟動吸盤 ---
 
                     bool finishOnce = client.ReadBoolean(suckerAddress.finishOnce).Value;
+                    tbTestMsg.Text += $"在檢查吸盤是否完成: {(finishOnce ? "是" : "否")}\r\n";
                     if (finishOnce)
                     {
                         _taskInfo.alrqty++; //完成數量+1
@@ -218,6 +220,7 @@ namespace PLC_ver1
                             log.WriteWCSLog(_taskInfo, conn, "工單完成"); // 工單完成後要寫一次log
                             UpdateOrderAlrqty(_taskInfo.qty, _taskInfo.alrqty, _taskInfo.wcstono, _taskInfo.wcstosno, _taskInfo.movetype.Value); //更新Order表的資訊
                             Reset(); //把一些IO寫回預設狀況
+                            tbCount.Text = ""; // 數量完成後把這個tb清空。
                             plcAction = 0; //把PLC目前動作變回0(非吸盤動作)
                             suckerTimer.Stop(); //停止監聽吸盤的事件。
                             ioTimer.Start(); //重回主事件。

@@ -12,9 +12,13 @@ namespace PLC_ver1
         public string bayAddress_Out { get; set; } = "";
         public string levelAddress_Out { get; set; } = "";
 
-        public string aisleAddress_In { get; set; } = "";
-        public string bayAddress_In { get; set; } = "";
-        public string levelAddress_In { get; set; } = "";
+        public string aisleAddress_In_W { get; set; } = "";
+        public string bayAddress_In_W { get; set; } = "";
+        public string levelAddress_In_W { get; set; } = "";
+
+        public string aisleAddress_In_R { get; set; } = "";
+        public string bayAddress_In_R { get; set; } = "";
+        public string levelAddress_In_R { get; set; } = "";
 
         public string lastAisleAddress_Out { get; set; } = "";
         public string lastBayAddress_Out { get; set; } = "";
@@ -44,13 +48,15 @@ namespace PLC_ver1
         { "car1", new CarConfig
             {
             aisleAddress_Out = "D3011", bayAddress_Out = "D3012", levelAddress_Out = "D3013",
-            aisleAddress_In = "D3015", bayAddress_In = "D3016", levelAddress_In = "D3017",
+            aisleAddress_In_W = "D3015", bayAddress_In_W = "D3016", levelAddress_In_W = "D3017",
+            aisleAddress_In_R = "D3055", bayAddress_In_R = "D3056", levelAddress_In_R = "D3057",
             lastAisleAddress_Out = "D3031", lastBayAddress_Out = "D3032", lastLevelAddress_Out = "D3033",
             havePlate = "M4004", carWorking = "M301", carArrive = "M4001", carActive = "M1011"
         }},
         { "car2", new CarConfig {
             aisleAddress_Out = "D3021", bayAddress_Out = "D3022", levelAddress_Out = "D3023",
-            aisleAddress_In = "D3025", bayAddress_In = "D3026", levelAddress_In = "D3027",
+            aisleAddress_In_W = "D3025", bayAddress_In_W = "D3026", levelAddress_In_W = "D3027",
+            aisleAddress_In_R = "D3065", bayAddress_In_R = "D3066", levelAddress_In_R = "D3067",
             lastAisleAddress_Out = "D3041", lastBayAddress_Out = "D3042", lastLevelAddress_Out = "D3043",
             havePlate = "M4005", carWorking = "M601", carArrive = "M4002", carActive = "M1012"
         }},

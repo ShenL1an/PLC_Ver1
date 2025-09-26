@@ -14,6 +14,11 @@ namespace PLC_ver1
     {
         public void WriteWCSLog(TaskInfo t, SqlConnection conn, string action, string errMsg = "" )
         {
+            if(t == null)
+            {
+                return;
+            }
+
             string sql = @"
             INSERT INTO WCS_OperationLog
             (compid, siteid, wcsmno, wcssno, materid, logtype, errorMsg,

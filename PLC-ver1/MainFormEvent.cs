@@ -300,29 +300,31 @@ namespace PLC_ver1
                 {
                     _taskInfo = new TaskInfo
                     {
-                        wcstono = reader["wcstono"].ToString(), // 調撥單號
-                        wcstosno = int.Parse(reader["wcstosno"].ToString()), // 調撥序號
-                        materid = reader["materid"].ToString(), // 原料料號
-                        aisleno = int.Parse(reader["aisleno"].ToString()), //列
-                        bayno = int.Parse(reader["bayno"].ToString()), //行
-                        levelno = int.Parse(reader["levelno"].ToString()), //層
-                        qty = decimal.Parse(reader["qty"].ToString()), //數量
-                        alrqty = decimal.Parse(reader["alrqty"].ToString()), //已完成數量
-                        agvid = reader["agvid"].ToString(), //車輛
-                        movetype = int.Parse(reader["movetype"].ToString()), //入庫或出庫
-                        asrstype = reader["asrstype"].ToString(), //0:手動單、1:自動單
-                        PLCstart = reader["PLCstart"].ToString(), //是否執行
-                        PLCPlate = reader["PLCPlate"].ToString(), //板材
-                        //板厚從鼎新來後要 * 10，然後要傳進plc要是整數，所以做個四捨五入
-                        PLCthickness = Math.Round(Convert.ToDecimal(reader["PLCthickness"]) * 10, MidpointRounding.AwayFromZero).ToString(),
-                        createdate = reader["createdate"] != DBNull.Value ? (DateTime?)reader["createdate"] : null, //創建日期
-                        //下面是for自動單入庫用的
-                        agvidin = reader["agvidin"].ToString(),
-                        maisleno = int.Parse(reader["maisleno"].ToString()),
-                        mbayno = int.Parse(reader["mbayno"].ToString()),
-                        mlevelno = int.Parse(reader["mlevelno"].ToString()),
-                        //mPLCthickness = (Convert.ToDecimal(reader["mPLCthickness"]) * 10).ToString(),
-                        mPLCPlate = reader["mPLCPlate"].ToString(), //板材
+                        compid = reader["compid"]?.ToString() ?? "",
+                        siteid = reader["siteid"]?.ToString() ?? "",
+                        wcstono = reader["wcstono"]?.ToString() ?? "",
+                        wcstosno = Convert.ToInt32(reader["wcstosno"]),
+                        materid = reader["materid"]?.ToString() ?? "",
+                        aisleno = Convert.ToInt32(reader["aisleno"]),
+                        bayno = Convert.ToInt32(reader["bayno"]),
+                        levelno = Convert.ToInt32(reader["levelno"]),
+                        qty = Convert.ToDecimal(reader["qty"]),
+                        alrqty = Convert.ToDecimal(reader["alrqty"]),
+                        agvid = reader["agvid"]?.ToString() ?? "",
+                        movetype = Convert.ToInt32(reader["movetype"]),
+                        asrstype = reader["asrstype"]?.ToString() ?? "",
+                        PLCstart = reader["PLCstart"]?.ToString() ?? "",
+                        PLCPlate = reader["PLCPlate"]?.ToString() ?? "",
+                        PLCthickness = Math.Round(Convert.ToDecimal(reader["PLCthickness"]) * 10,
+                                                  MidpointRounding.AwayFromZero).ToString(),
+                        createdate = reader["createdate"] != DBNull.Value
+                            ? (DateTime?)reader["createdate"]
+                            : null,
+                        agvidin = reader["agvidin"]?.ToString() ?? "",
+                        maisleno = Convert.ToInt32(reader["maisleno"]),
+                        mbayno = Convert.ToInt32(reader["mbayno"]),
+                        mlevelno = Convert.ToInt32(reader["mlevelno"]),
+                        mPLCPlate = reader["mPLCPlate"]?.ToString() ?? ""
                     };
                 }
             }
@@ -813,6 +815,7 @@ namespace PLC_ver1
                     if (client.ReadBoolean(car1Address.carWorking).Value == true)
                     {
                         client.Write(car1Address.carActive, false);
+                        client.Write("M4008", false); // 勝泰說在這裡把"是否可以寫入存入"的筏關掉
                         return;
                     }
                 }
@@ -829,6 +832,7 @@ namespace PLC_ver1
                     if (client.ReadBoolean(car2Address.carWorking).Value == true)
                     {
                         client.Write(car2Address.carActive, false);
+                        client.Write("M4008", false); // 勝泰說在這裡把"是否可以寫入存入"的筏關掉
                         return;
                     }
                 }
@@ -851,17 +855,17 @@ namespace PLC_ver1
                 }
             }
             //吸盤車二到車三
-            else if (address == suckerAddress.oneToThree)
+            else if (address == suckerAddress.twoToThree)
             {
                 while (client.ReadBoolean(suckerAddress.finishOnce).Value == true)
                 {
-                    client.Write(suckerAddress.oneToThree, true);
+                    client.Write(suckerAddress.twoToThree, true);
                     Thread.Sleep(500); //讓系統停一下預防傳到PLC有延遲會讀不到改值
 
                     //有啟動的話吸盤完成一次會變false，這時候再把M1411關掉
                     if (client.ReadBoolean(suckerAddress.finishOnce).Value == false)
                     {
-                        client.Write(suckerAddress.oneToThree, false);
+                        client.Write(suckerAddress.twoToThree, false);
                         suckerWorking = true;
                         return;
                     }
@@ -1111,9 +1115,9 @@ namespace PLC_ver1
                 //不同位置或是車上沒棧板都要下指令叫車去拿
                 if ((!sameLocation || !havePlate) && !carActive)
                 {
-                    client.Write(carAddress.aisleAddress_In, _taskInfo.maisleno);  // 列
-                    client.Write(carAddress.bayAddress_In, _taskInfo.mbayno);    // 行
-                    client.Write(carAddress.levelAddress_In, _taskInfo.mlevelno);  // 層
+                    client.Write(carAddress.aisleAddress_Out, _taskInfo.maisleno);  // 列
+                    client.Write(carAddress.bayAddress_Out, _taskInfo.mbayno);    // 行
+                    client.Write(carAddress.levelAddress_Out, _taskInfo.mlevelno);  // 層
                     /*client.Write("D930", int.Parse(_taskInfo.mPLCthickness)); //板厚
 
                     //板材要傳的信息要先看PLCstart
@@ -1247,17 +1251,19 @@ namespace PLC_ver1
             if (agvid == "car1")
             {
                 var carAddress = MappingManager.carConfigs[agvid];
-                aislenoIn = client.Read<Int16>(carAddress.aisleAddress_In).Value;
-                baynoIn = client.Read<Int16>(carAddress.bayAddress_In).Value;
-                levelnoIn = client.Read<Int16>(carAddress.levelAddress_In).Value;
+                aislenoIn = client.Read<Int16>(carAddress.aisleAddress_In_R).Value;
+                baynoIn = client.Read<Int16>(carAddress.bayAddress_In_R).Value;
+                levelnoIn = client.Read<Int16>(carAddress.levelAddress_In_R).Value;
                 canWriteIn = client.ReadBoolean("M4008").Value;
+                tbTestMsg.Text += $"{agvid} 現在存入 = {aislenoIn}, {baynoIn}, {levelnoIn}, {(canWriteIn ? "能" : "不能")} 寫入\r\n";
 
                 numberLegit = aislenoIn != 0 && baynoIn != 0 && levelnoIn != 0;
                 if (!numberLegit)
                 {
-                    tbTestMsg.Text = "存入數字不合理!\r\n";
+                    tbTestMsg.Text = $"{agvid}存入數字不合理!\r\n";
                     if (!canWriteIn)
                     {
+                        tbTestMsg.Text += "啟動M4008\r\n";
                         client.Write("M4008", true);
                         return false;
                     }
@@ -1267,6 +1273,7 @@ namespace PLC_ver1
                         lastAisleno = client.Read<Int16>(carAddress.lastAisleAddress_Out).Value;
                         lastBayno = client.Read<Int16>(carAddress.lastBayAddress_Out).Value;
                         lastLevelno = client.Read<Int16>(carAddress.lastLevelAddress_Out).Value;
+                        tbTestMsg.Text += $"{agvid}上次存入 = {lastAisleno} , {lastBayno}, {lastLevelno}\r\n";
 
                         lastNumberLegit = lastAisleno != 0 && lastBayno != 0 && lastLevelno != 0;
                         if (!lastNumberLegit)
@@ -1276,19 +1283,15 @@ namespace PLC_ver1
                         }
                         else
                         {
+                            tbTestMsg.Text += "把上次取出寫入存入中\r\n";
                             //把上次取出寫入存入
-                            client.Write(carAddress.aisleAddress_In, lastAisleno);
-                            client.Write(carAddress.bayAddress_In, lastBayno);
-                            client.Write(carAddress.levelAddress_In, lastLevelno);
+                            client.Write(carAddress.aisleAddress_In_W, lastAisleno);
+                            client.Write(carAddress.bayAddress_In_W, lastBayno);
+                            client.Write(carAddress.levelAddress_In_W, lastLevelno);
                         }
                     }
-                }
-                else if (canWriteIn)
-                {
-                    client.Write("M4008", false);
-                    return false;
-                }
-                else if (!canWriteIn && numberLegit)
+                }            
+                else if (numberLegit)
                 {
                     return true;
                 }
@@ -1296,17 +1299,19 @@ namespace PLC_ver1
             else if (agvid == "car2")
             {
                 var carAddress = MappingManager.carConfigs[agvid];
-                aislenoIn = client.Read<Int16>(carAddress.aisleAddress_In).Value;
-                baynoIn = client.Read<Int16>(carAddress.bayAddress_In).Value;
-                levelnoIn = client.Read<Int16>(carAddress.levelAddress_In).Value;
+                aislenoIn = client.Read<Int16>(carAddress.aisleAddress_In_R).Value;
+                baynoIn = client.Read<Int16>(carAddress.bayAddress_In_R).Value;
+                levelnoIn = client.Read<Int16>(carAddress.levelAddress_In_R).Value;
                 canWriteIn = client.ReadBoolean("M4008").Value;
+                tbTestMsg.Text += $"{agvid} 現在存入 = {aislenoIn}, {baynoIn}, {levelnoIn}, {(canWriteIn ? "能" : "不能")} 寫入\r\n";
 
                 numberLegit = aislenoIn != 0 && baynoIn != 0 && levelnoIn != 0;
                 if (!numberLegit)
                 {
-                    tbTestMsg.Text = "存入數字不合理!\r\n";
+                    tbTestMsg.Text += $"{agvid}存入數字不合理!\r\n";
                     if (!canWriteIn)
                     {
+                        tbTestMsg.Text += "啟動M4008\r\n";
                         client.Write("M4008", true);
                         return false;
                     }
@@ -1316,6 +1321,7 @@ namespace PLC_ver1
                         lastAisleno = client.Read<Int16>(carAddress.lastAisleAddress_Out).Value;
                         lastBayno = client.Read<Int16>(carAddress.lastBayAddress_Out).Value;
                         lastLevelno = client.Read<Int16>(carAddress.lastLevelAddress_Out).Value;
+                        tbTestMsg.Text += $"{agvid}上次存入 = {lastAisleno} , {lastBayno}, {lastLevelno}\r\n";
 
                         lastNumberLegit = lastAisleno != 0 && lastBayno != 0 && lastLevelno != 0;
                         if (!lastNumberLegit)
@@ -1325,19 +1331,15 @@ namespace PLC_ver1
                         }
                         else
                         {
+                            tbTestMsg.Text += "把上次取出寫入存入中\r\n";
                             //把上次取出寫入存入
-                            client.Write(carAddress.aisleAddress_In, lastAisleno);
-                            client.Write(carAddress.bayAddress_In, lastBayno);
-                            client.Write(carAddress.levelAddress_In, lastLevelno);
+                            client.Write(carAddress.aisleAddress_In_W, lastAisleno);
+                            client.Write(carAddress.bayAddress_In_W, lastBayno);
+                            client.Write(carAddress.levelAddress_In_W, lastLevelno);
                         }
                     }
-                }
-                else if (canWriteIn)
-                {
-                    client.Write("M4008", false);
-                    return false;
-                }
-                else if (!canWriteIn && numberLegit)
+                }               
+                else if (numberLegit)
                 {
                     return true;
                 }
