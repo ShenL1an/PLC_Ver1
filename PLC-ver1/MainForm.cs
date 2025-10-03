@@ -169,7 +169,7 @@ namespace PLC_ver1
                     //車一到車二
                     if (_taskInfo.agvid == "car1" && _taskInfo.agvidin == "car2" && !suckerWorking)
                     {
-                        tbTestMsg.Text = "啟動吸盤M1003\r\n";
+                        tbTestMsg.Text = $"啟動吸盤{suckerAddress.oneToTwo}\r\n";
                         ConfirmActivate(suckerAddress.oneToTwo); //啟動吸盤
                         plcAction = 1; //PLC動作變為1(吸盤做動)
                         suckerWorking = true;
@@ -177,7 +177,7 @@ namespace PLC_ver1
                     //車二到車一
                     else if (_taskInfo.agvid == "car2" && _taskInfo.agvidin == "car1" && !suckerWorking)
                     {
-                        tbTestMsg.Text = "啟動吸盤M1004\r\n";
+                        tbTestMsg.Text = $"啟動吸盤{suckerAddress.twoToOne}\r\n";
                         ConfirmActivate(suckerAddress.twoToOne); //啟動吸盤
                         plcAction = 1; //PLC動作變為1(吸盤做動)
                         suckerWorking = true;
@@ -185,7 +185,7 @@ namespace PLC_ver1
                     //車一到車三
                     else if (_taskInfo.agvid == "car1" && _taskInfo.agvidin == "car3" && !suckerWorking)
                     {
-                        tbTestMsg.Text += "啟動吸盤M1410\r\n";
+                        tbTestMsg.Text += $"啟動吸盤{suckerAddress.oneToThree}\r\n";
                         ConfirmActivate(suckerAddress.oneToThree); 
                         plcAction = 1; //PLC動作變為1(吸盤做動)
                         suckerWorking = true;
@@ -193,7 +193,7 @@ namespace PLC_ver1
                     //車二到車三
                     else if (_taskInfo.agvid == "car2" && _taskInfo.agvidin == "car3" && !suckerWorking)
                     {
-                        tbTestMsg.Text += "啟動吸盤M1411\r\n";
+                        tbTestMsg.Text += $"啟動吸盤{suckerAddress.twoToThree}\r\n";
                         ConfirmActivate(suckerAddress.twoToThree);
                         plcAction = 1; //PLC動作變為1(吸盤做動)
                         suckerWorking = true;
@@ -204,6 +204,7 @@ namespace PLC_ver1
                     tbTestMsg.Text += $"在檢查吸盤是否完成: {(finishOnce ? "是" : "否")}\r\n";
                     if (finishOnce)
                     {
+                        suckerTimer.Stop(); //停用吸盤事件，因為要回主Loop
                         _taskInfo.alrqty++; //完成數量+1
                         log.WriteWCSLog(_taskInfo, conn, "吸盤完成一次"); // 吸盤完成後要寫一次log
                         tbCount.Text += "吸盤完成動作!    " + "已完成數量 : " + _taskInfo.alrqty.ToString() + (_taskInfo.movetype == 1 ? "入庫數量" : "出庫數量") + (_taskInfo.alrqty == _taskInfo.qty ? "完成" : "未完成") + "\r\n";
@@ -212,6 +213,7 @@ namespace PLC_ver1
                         if (_taskInfo.alrqty != _taskInfo.qty)
                         {
                             UpdateOrderAlrqty(_taskInfo.qty, _taskInfo.alrqty, _taskInfo.wcstono, _taskInfo.wcstosno, _taskInfo.movetype.Value); //更新Order表的資訊
+                            ioTimer.Start(); //重啟主事件
                             return;
                         }
                         //已經完成這單所需數量的情況
@@ -222,7 +224,6 @@ namespace PLC_ver1
                             Reset(); //把一些IO寫回預設狀況
                             tbCount.Text = ""; // 數量完成後把這個tb清空。
                             plcAction = 0; //把PLC目前動作變回0(非吸盤動作)
-                            suckerTimer.Stop(); //停止監聽吸盤的事件。
                             ioTimer.Start(); //重回主事件。
                         }
                     }

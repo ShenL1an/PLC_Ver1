@@ -797,7 +797,7 @@ namespace PLC_ver1
         /// <summary>
         /// 確保指定的序號欄位被啟動，並在知道啟動後再手動關掉
         /// </summary>
-        /// <param name="address"></param>
+        /// <param name="address">點位</param>
         private void ConfirmActivate(string address)
         {
             var car1Address = MappingManager.carConfigs["car1"];
@@ -833,6 +833,70 @@ namespace PLC_ver1
                     {
                         client.Write(car2Address.carActive, false);
                         client.Write("M4008", false); // 勝泰說在這裡把"是否可以寫入存入"的筏關掉
+                        return;
+                    }
+                }
+            }
+            //移動車一到外面
+            else if (address == car1Address.moveToBack)
+            {
+                while (client.ReadBoolean(car1Address.carWorking).Value == false)
+                {
+                    client.Write(car1Address.moveToBack, true);
+                    Thread.Sleep(500); //讓系統停一下預防傳到PLC有延遲會讀不到改值
+
+                    //有啟動的話車會工作，這時候再把M4016關掉
+                    if (client.ReadBoolean(car1Address.carWorking).Value == true)
+                    {
+                        client.Write(car1Address.moveToBack, false);
+                        return;
+                    }
+                }
+            }
+            //移動車一到中間位置
+            else if (address == car1Address.moveToMiddle)
+            {
+                while (client.ReadBoolean(car1Address.carWorking).Value == false)
+                {
+                    client.Write(car1Address.moveToMiddle, true);
+                    Thread.Sleep(500); //讓系統停一下預防傳到PLC有延遲會讀不到改值
+
+                    //有啟動的話車會工作，這時候再把M4014關掉
+                    if (client.ReadBoolean(car1Address.carWorking).Value == true)
+                    {
+                        client.Write(car1Address.moveToMiddle, false);
+                        return;
+                    }
+                }
+            }
+            //移動車二到外面位置
+            else if (address == car2Address.moveToBack)
+            {
+                while (client.ReadBoolean(car2Address.carWorking).Value == false)
+                {
+                    client.Write(car2Address.moveToBack, true);
+                    Thread.Sleep(500); //讓系統停一下預防傳到PLC有延遲會讀不到改值
+
+                    //有啟動的話車會工作，這時候再把M4015關掉
+                    if (client.ReadBoolean(car2Address.carWorking).Value == true)
+                    {
+                        client.Write(car2Address.moveToBack, false);
+                        return;
+                    }
+                }
+            }
+            //移動車二到中間位置
+            else if (address == car2Address.moveToMiddle)
+            {
+                while (client.ReadBoolean(car2Address.carWorking).Value == false)
+                {
+                    client.Write(car2Address.moveToMiddle, true);
+                    Thread.Sleep(500); //讓系統停一下預防傳到PLC有延遲會讀不到改值
+
+                    //有啟動的話車會工作，這時候再把M4017關掉
+                    if (client.ReadBoolean(car2Address.carWorking).Value == true)
+                    {
+                        client.Write(car2Address.moveToMiddle, false);
                         return;
                     }
                 }
@@ -905,7 +969,7 @@ namespace PLC_ver1
                     }
                 }
             }
-
+            
         }
 
         /// <summary>
@@ -928,7 +992,13 @@ namespace PLC_ver1
             // 車是否正在動作中
             bool carActive = false;
 
-            // 車是否抵達
+            // 車是否抵達外面
+            bool carArriveBack = false;
+
+            // 車是否抵達中間
+            bool carArriveMid = false;
+
+            // 車是否抵達(想要的位置)
             bool carArrive = false;
 
             //存入數字合不合理
@@ -957,7 +1027,13 @@ namespace PLC_ver1
                 carActive = client.ReadBoolean(carAddress.carWorking).Value;
 
                 // 車是否抵達吸盤位置
-                carArrive = client.ReadBoolean(carAddress.carArrive).Value;
+                carArriveMid = client.ReadBoolean(carAddress.carArriveMid).Value;
+
+                // 車是否抵達外面位置
+                carArriveBack = client.ReadBoolean(carAddress.carArriveBack).Value;
+
+                // 車是否抵達(想要的位置)
+                carArrive = _taskInfo.asrstype == "1" ? carArriveMid : carArriveBack;
                                
                 //有的話
                 if (havePlate)
@@ -1005,10 +1081,22 @@ namespace PLC_ver1
                     log.WriteWCSLog(_taskInfo, conn, "啟動車"); // 啟動車後要寫log
                     return false;
                 }
-                // 車抵達吸盤位置且車上有棧板且棧板是我們需要的就回傳true
+                // 車抵達想要位置且車上有棧板且棧板是我們需要的就回傳true
                 else if (havePlate && sameLocation && carArrive)
                 {
                     return true;
+                }
+                // 車有想要的棧板且沒有在動作(代表他在外面)，而且他沒有在上面被return True，代表他停錯位置了，要移動他到對的位置
+                else if (havePlate && sameLocation && !carActive && _taskInfo.asrstype == "1")
+                {
+                    ConfirmActivate(carAddress.moveToMiddle);
+                    return false;
+                }
+                // 車有想要的棧板且沒有在動作(代表他在外面)，而且他沒有在上面被return True，代表他停錯位置了，要移動他到對的位置
+                else if (havePlate && sameLocation && !carActive && _taskInfo.asrstype == "0")
+                {
+                    ConfirmActivate(carAddress.moveToBack);
+                    return false;
                 }
                 // 其他情況全當還未完成
                 else
@@ -1026,8 +1114,14 @@ namespace PLC_ver1
                 // 車是否正在動作中
                 carActive = client.ReadBoolean(carAddress.carWorking).Value;
 
-                // 車是否抵達位置
-                carArrive = client.ReadBoolean(carAddress.carArrive).Value;
+                // 車是否抵達吸盤位置
+                carArriveMid = client.ReadBoolean(carAddress.carArriveMid).Value;
+
+                // 車是否抵達外面位置
+                carArriveBack = client.ReadBoolean(carAddress.carArriveBack).Value;
+
+                // 車是否抵達(想要的位置)
+                carArrive = _taskInfo.asrstype == "1" ? carArriveMid : carArriveBack;
 
                 //有的話
                 if (havePlate)
@@ -1048,37 +1142,28 @@ namespace PLC_ver1
                     client.Write(carAddress.aisleAddress_Out, _taskInfo.maisleno);  // 列
                     client.Write(carAddress.bayAddress_Out, _taskInfo.mbayno);    // 行
                     client.Write(carAddress.levelAddress_Out, _taskInfo.mlevelno);  // 層
-                    /*client.Write("D930", int.Parse(_taskInfo.mPLCthickness)); //板厚
-
-                    //板材要傳的信息要先看PLCstart
-                    if (_taskInfo.PLCstart == "C")
-                    {
-                        client.Write("M1556", false);
-                        client.Write("M1557", false);
-                    }
-                    else if (_taskInfo.PLCstart == "Y")
-                    {
-                        //根據Plate來寫入要啟用哪個板材
-                        if (_taskInfo.mPLCPlate == "1")
-                        {
-                            client.Write("M1556", true);
-                            client.Write("M1557", false);
-                        }
-                        else if (_taskInfo.mPLCPlate == "2")
-                        {
-                            client.Write("M1557", true);
-                            client.Write("M1556", false);
-                        }
-                    }*/
+                    
                     Thread.Sleep(1000); //怕寫太快有問題，這邊sleep一下讓上面的資訊能確實進去
                     ConfirmActivate(carAddress.carActive); //確保啟動車二
                     log.WriteWCSLog(_taskInfo, conn, "啟動車"); // 啟動車後要寫log
                     return false;
                 }
-                // 車抵達吸盤位置且車上有棧板且棧板是我們需要的就回傳true
+                // 車抵達想要位置且車上有棧板且棧板是我們需要的就回傳true
                 else if (havePlate && sameLocation && carArrive)
                 {
                     return true;
+                }
+                // 車有想要的棧板且沒有在動作(代表他在外面)，而且他沒有在上面被return True，代表他停錯位置了，要移動他到對的位置
+                else if(havePlate && sameLocation && !carActive && _taskInfo.asrstype == "1")
+                {
+                    ConfirmActivate(carAddress.moveToMiddle);
+                    return false;
+                }
+                // 車有想要的棧板且沒有在動作(代表他在外面)，而且他沒有在上面被return True，代表他停錯位置了，要移動他到對的位置
+                else if (havePlate && sameLocation && !carActive && _taskInfo.asrstype == "0")
+                {
+                    ConfirmActivate(carAddress.moveToBack);
+                    return false;
                 }
                 // 其他情況全當未完成
                 else
@@ -1097,7 +1182,13 @@ namespace PLC_ver1
                 carActive = client.ReadBoolean(carAddress.carWorking).Value;
 
                 // 車是否抵達吸盤位置
-                carArrive = client.ReadBoolean(carAddress.carArrive).Value;
+                carArriveMid = client.ReadBoolean(carAddress.carArriveMid).Value;
+
+                // 車是否抵達外面位置
+                carArriveBack = client.ReadBoolean(carAddress.carArriveBack).Value;
+
+                // 車是否抵達(想要的位置)
+                carArrive = _taskInfo.asrstype == "1" ? carArriveMid : carArriveBack;
 
                 //有的話
                 if (havePlate)
@@ -1118,37 +1209,28 @@ namespace PLC_ver1
                     client.Write(carAddress.aisleAddress_Out, _taskInfo.maisleno);  // 列
                     client.Write(carAddress.bayAddress_Out, _taskInfo.mbayno);    // 行
                     client.Write(carAddress.levelAddress_Out, _taskInfo.mlevelno);  // 層
-                    /*client.Write("D930", int.Parse(_taskInfo.mPLCthickness)); //板厚
-
-                    //板材要傳的信息要先看PLCstart
-                    if (_taskInfo.PLCstart == "C")
-                    {
-                        client.Write("M1556", false);
-                        client.Write("M1557", false);
-                    }
-                    else if (_taskInfo.PLCstart == "Y")
-                    {
-                        //根據Plate來寫入要啟用哪個板材
-                        if (_taskInfo.mPLCPlate == "1")
-                        {
-                            client.Write("M1556", true);
-                            client.Write("M1557", false);
-                        }
-                        else if (_taskInfo.mPLCPlate == "2")
-                        {
-                            client.Write("M1557", true);
-                            client.Write("M1556", false);
-                        }
-                    }*/
+                    
                     Thread.Sleep(1000); //怕寫太快有問題，這邊sleep一下讓上面的資訊能確實進去
                     ConfirmActivate(carAddress.carActive); //確保啟動車一
                     log.WriteWCSLog(_taskInfo, conn, "啟動車"); // 啟動車後要寫log
                     return false;
                 }
-                // 車抵達吸盤位置且車上有棧板且棧板是我們需要的就回傳true
+                // 車抵達想要位置且車上有棧板且棧板是我們需要的就回傳true
                 else if (havePlate && sameLocation && carArrive)
                 {
                     return true;
+                }
+                // 車有想要的棧板且沒有在動作(代表他在外面)，而且他沒有在上面被return True，代表他停錯位置了，要移動他到對的位置
+                else if (havePlate && sameLocation && !carActive && _taskInfo.asrstype == "1")
+                {
+                    ConfirmActivate(carAddress.moveToMiddle);
+                    return false;
+                }
+                // 車有想要的棧板且沒有在動作(代表他在外面)，而且他沒有在上面被return True，代表他停錯位置了，要移動他到對的位置
+                else if (havePlate && sameLocation && !carActive && _taskInfo.asrstype == "0")
+                {
+                    ConfirmActivate(carAddress.moveToBack);
+                    return false;
                 }
                 // 其他情況全當還未完成
                 else
@@ -1163,11 +1245,17 @@ namespace PLC_ver1
                 //判斷車上是否有棧板
                 havePlate = client.ReadBoolean(carAddress.havePlate).Value;
 
-                // 車是否正在動作中
-                carActive = client.ReadBoolean(carAddress.carActive).Value;
+                // 車是否抵達吸盤位置
+                carArriveMid = client.ReadBoolean(carAddress.carArriveMid).Value;
+
+                // 車是否抵達外面位置
+                carArriveBack = client.ReadBoolean(carAddress.carArriveBack).Value;
+
+                // 車是否抵達(想要的位置)
+                carArrive = _taskInfo.asrstype == "1" ? carArriveMid : carArriveBack;
 
                 // 車是否抵達位置
-                carArrive = client.ReadBoolean(carAddress.carArrive).Value;
+                carArriveMid = client.ReadBoolean(carAddress.carArriveMid).Value;
 
                 //有的話
                 if (havePlate)
@@ -1215,10 +1303,22 @@ namespace PLC_ver1
                     log.WriteWCSLog(_taskInfo, conn, "啟動車"); // 啟動車後要寫log
                     return false;
                 }
-                // 車抵達吸盤位置且車上有棧板且棧板是我們需要的就回傳true
+                // 車抵達想要位置且車上有棧板且棧板是我們需要的就回傳true
                 else if (havePlate && sameLocation && carArrive)
                 {
                     return true;
+                }
+                // 車有想要的棧板且沒有在動作(代表他在外面)，而且他沒有在上面被return True，代表他停錯位置了，要移動他到對的位置
+                else if (havePlate && sameLocation && !carActive && _taskInfo.asrstype == "1")
+                {
+                    ConfirmActivate(carAddress.moveToMiddle);
+                    return false;
+                }
+                // 車有想要的棧板且沒有在動作(代表他在外面)，而且他沒有在上面被return True，代表他停錯位置了，要移動他到對的位置
+                else if (havePlate && sameLocation && !carActive && _taskInfo.asrstype == "0")
+                {
+                    ConfirmActivate(carAddress.moveToBack);
+                    return false;
                 }
                 // 其他情況全當未完成
                 else

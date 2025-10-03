@@ -14,9 +14,16 @@ namespace PLC_ver1
     {
         public void WriteWCSLog(TaskInfo t, SqlConnection conn, string action, string errMsg = "" )
         {
-            if(t == null)
+            if (t == null)
             {
-                return;
+                t = new TaskInfo
+                {
+                    compid = "",
+                    siteid = "",
+                    wcstono = "",
+                    wcstosno = 0,
+                    materid = ""
+                };
             }
 
             string sql = @"
