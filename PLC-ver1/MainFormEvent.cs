@@ -144,6 +144,22 @@ namespace PLC_ver1
             base.OnFormClosing(e);
         }
 
+        // 現場人員操作中時的處理
+        private void HandleOnSiteActioning()
+        {
+            string updateSql = @"
+                    UPDATE WCS_PLC_Status
+                    SET plcstatue = @plcstatue
+                    WHERE compid = @compid AND siteid = @siteid AND plcstatue != 'HW'";
+
+            using (SqlCommand updateCmd = new SqlCommand(updateSql, conn))
+            {
+                updateCmd.Parameters.AddWithValue("@plcstatue", "HW");
+                updateCmd.Parameters.AddWithValue("@compid", compid);
+                updateCmd.Parameters.AddWithValue("@siteid", siteid);
+                updateCmd.ExecuteNonQuery();
+            }
+        }
         //錯誤發生時的處理
         private void HandlePlcError(Dictionary<string, string> errorList)
         {
@@ -239,7 +255,7 @@ namespace PLC_ver1
             {
                 var result = checkCmd.ExecuteScalar();
 
-                // 若目前為 'E' 才需要更新為 'N'
+                // 若目前為 'E' 才需要更新為 ''
                 if (result != null)
                 {
                     string updateSql = @"
@@ -251,6 +267,26 @@ namespace PLC_ver1
                     {
                         updateCmd.Parameters.AddWithValue("@plcstatue", "");
                         updateCmd.Parameters.AddWithValue("@er_code", "");
+                        updateCmd.ExecuteNonQuery();
+                    }
+                }
+            }
+            // 檢查目前是否為人機操作狀態
+            string checkSql2 = "SELECT plcstatue FROM WCS_PLC_Status WHERE plcstatue = 'HW'";
+            using (SqlCommand checkCmd = new SqlCommand(checkSql2, conn))
+            {
+                var result = checkCmd.ExecuteScalar();
+
+                // 若目前為 'HW' 才需要更新為 ''
+                if (result != null)
+                {
+                    string updateSql = @"
+                        UPDATE WCS_PLC_Status
+                        SET plcstatue = @plcstatue";
+
+                    using (SqlCommand updateCmd = new SqlCommand(updateSql, conn))
+                    {
+                        updateCmd.Parameters.AddWithValue("@plcstatue", "");
                         updateCmd.ExecuteNonQuery();
                     }
                 }

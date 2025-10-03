@@ -76,10 +76,16 @@ namespace PLC_ver1
                     
             getAllPLCData();
             bool error = client.ReadBoolean("M150").Value;
+            bool onSiteActioning = client.ReadBoolean("M4013").Value; // 看是否現場人員操作中
             if (error)
             {
                 var errors = PlcErrorMessages.ReadAllError();
                 HandlePlcError(errors);
+                return;
+            }
+            else if (onSiteActioning)
+            {
+                HandleOnSiteActioning();
                 return;
             }
             else
@@ -106,10 +112,16 @@ namespace PLC_ver1
             //在吸盤事件中一樣要注意有沒有錯誤發生。
             bool error = client.ReadBoolean("M150").Value;
             bool suckerReady = client.ReadBoolean(suckerAddress.suckerReady).Value;
+            bool onSiteActioning = client.ReadBoolean("M4013").Value; // 看是否現場人員操作中
             if (error)
             {
                 var errors = PlcErrorMessages.ReadAllError();
                 HandlePlcError(errors);
+                return;
+            }
+            else if (onSiteActioning)
+            {
+                HandleOnSiteActioning();
                 return;
             }
             else if(!suckerReady)
@@ -234,10 +246,16 @@ namespace PLC_ver1
         public void ErrorRead(object sender, EventArgs e)
         {
             bool error = client.ReadBoolean("M150").Value;
+            bool onSiteActioning = client.ReadBoolean("M4013").Value; // 看是否現場人員操作中
             if (error)
             {
                 var errors = PlcErrorMessages.ReadAllError();
                 HandlePlcError(errors);
+                return;
+            }
+            else if (onSiteActioning)
+            {
+                HandleOnSiteActioning();
                 return;
             }
         }
