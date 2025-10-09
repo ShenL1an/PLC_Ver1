@@ -53,7 +53,6 @@ namespace PLC_ver1
             IoTResult result = client.Open();
             if (result.IsSucceed)
             {                           
-                Reset();
                 getAllPLCData();
                 pcUsing = client.ReadBoolean("M4000").Value;
                 //主流程Timer設定
@@ -72,8 +71,7 @@ namespace PLC_ver1
 
         }
         public void PLCRead(object sender, EventArgs e)
-        {
-                    
+        {                  
             getAllPLCData();
             bool error = client.ReadBoolean("M150").Value;
             bool onSiteActioning = client.ReadBoolean("M4013").Value; // 看是否現場人員操作中
@@ -181,7 +179,7 @@ namespace PLC_ver1
                     //車一到車二
                     if (_taskInfo.agvid == "car1" && _taskInfo.agvidin == "car2" && !suckerWorking)
                     {
-                        tbTestMsg.Text = $"啟動吸盤{suckerAddress.oneToTwo}\r\n";
+                        tbTestMsg.Text += $"啟動吸盤{suckerAddress.oneToTwo}\r\n";
                         ConfirmActivate(suckerAddress.oneToTwo); //啟動吸盤
                         plcAction = 1; //PLC動作變為1(吸盤做動)
                         suckerWorking = true;
@@ -189,7 +187,7 @@ namespace PLC_ver1
                     //車二到車一
                     else if (_taskInfo.agvid == "car2" && _taskInfo.agvidin == "car1" && !suckerWorking)
                     {
-                        tbTestMsg.Text = $"啟動吸盤{suckerAddress.twoToOne}\r\n";
+                        tbTestMsg.Text += $"啟動吸盤{suckerAddress.twoToOne}\r\n";
                         ConfirmActivate(suckerAddress.twoToOne); //啟動吸盤
                         plcAction = 1; //PLC動作變為1(吸盤做動)
                         suckerWorking = true;
@@ -219,7 +217,7 @@ namespace PLC_ver1
                         suckerTimer.Stop(); //停用吸盤事件，因為要回主Loop
                         _taskInfo.alrqty++; //完成數量+1
                         log.WriteWCSLog(_taskInfo, conn, "吸盤完成一次"); // 吸盤完成後要寫一次log
-                        tbCount.Text += "吸盤完成動作!    " + "已完成數量 : " + _taskInfo.alrqty.ToString() + (_taskInfo.movetype == 1 ? "入庫數量" : "出庫數量") + (_taskInfo.alrqty == _taskInfo.qty ? "完成" : "未完成") + "\r\n";
+                        tbCount.Text += "吸盤完成動作!    " + $"{_taskInfo.wcstono}已完成數量 : " + _taskInfo.alrqty.ToString() + (_taskInfo.movetype == 1 ? "入庫數量" : "出庫數量") + (_taskInfo.alrqty == _taskInfo.qty ? "完成" : "未完成") + "\r\n";
                         suckerWorking = false; //吸盤完成所以把此變數變為false，才有辦法再下啟動吸盤
                         //若還沒達到這單需要的數量的情況
                         if (_taskInfo.alrqty != _taskInfo.qty)

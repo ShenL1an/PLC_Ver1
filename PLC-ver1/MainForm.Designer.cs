@@ -58,6 +58,7 @@
             tbShow.Multiline = true;
             tbShow.Name = "tbShow";
             tbShow.ReadOnly = true;
+            tbShow.ScrollBars = ScrollBars.Both;
             tbShow.Size = new Size(234, 399);
             tbShow.TabIndex = 34;
             // 

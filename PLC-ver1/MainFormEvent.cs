@@ -129,6 +129,11 @@ namespace PLC_ver1
             result += "車(一)有無棧板:    " + (client.ReadBoolean("M4004").Value ? "有" : "無") + "\r\n";
             result += "車(二)有無棧板:    " + (client.ReadBoolean("M4005").Value ? "無" : "無") + "\r\n";
 
+            result += "車(一)在後定位:    " + (client.ReadBoolean("M4018").Value ? "是" : "否") + "\r\n";
+            result += "車(二)在後定位:    " + (client.ReadBoolean("M4019").Value ? "是" : "否") + "\r\n";
+            result += "車(一)在前定位:    " + (client.ReadBoolean("M4020").Value ? "是" : "否") + "\r\n";
+            result += "車(二)在前定位:    " + (client.ReadBoolean("M4021").Value ? "是" : "否") + "\r\n";
+
             result += "吸盤完成一次動作:    " + (client.ReadBoolean("M4003").Value ? "已完成該次動作" : "無") + "\r\n";
 
             tbShow.Text = result;
@@ -179,25 +184,38 @@ namespace PLC_ver1
             // 串接所有錯誤訊息
             string er_msg = string.Join("\n", errorList.Values);
 
-            // 發生錯誤時要寫log
-            log.WriteWCSLog(_taskInfo, conn, "錯誤", er_msg);
-
-            string sql = @"
-                UPDATE WCS_PLC_Status
-                SET plcstatue = @plcstatue,
-                    er_code = @er_code
-                WHERE compid = @compid and siteid = @siteid"; // 加條件 if needed
-
-            using (SqlCommand cmd = new SqlCommand(sql, conn))
+            // 檢查目前是否為錯誤狀態(避免重複寫Log跟頻繁呼叫DB)
+            string checkSql = "SELECT plcstatue FROM WCS_PLC_Status WHERE plcstatue != 'E' AND compid = @compid AND siteid = @siteid";
+            using (SqlCommand checkCmd = new SqlCommand(checkSql, conn))
             {
-                cmd.Parameters.AddWithValue("@plcstatue", "E");
-                cmd.Parameters.AddWithValue("@er_code", er_code);
-                cmd.Parameters.AddWithValue("@compid", compid);
-                cmd.Parameters.AddWithValue("@siteid", siteid);
+                checkCmd.Parameters.AddWithValue("@compid", compid);
+                checkCmd.Parameters.AddWithValue("@siteid", siteid);
+                var result = checkCmd.ExecuteScalar();
 
-                cmd.ExecuteNonQuery();
+                // 若目前狀態不為 'E' 才需要動作
+                if (result != null)
+                {
+                    // 發生錯誤時要寫log
+                    log.WriteWCSLog(_taskInfo, conn, "錯誤", er_msg);
+
+                    string sql = @"
+                    UPDATE WCS_PLC_Status
+                    SET plcstatue = @plcstatue,
+                        er_code = @er_code
+                    WHERE compid = @compid and siteid = @siteid"; // 加條件 if needed
+
+                    using (SqlCommand cmd = new SqlCommand(sql, conn))
+                    {
+                        cmd.Parameters.AddWithValue("@plcstatue", "E");
+                        cmd.Parameters.AddWithValue("@er_code", er_code);
+                        cmd.Parameters.AddWithValue("@compid", compid);
+                        cmd.Parameters.AddWithValue("@siteid", siteid);
+
+                        cmd.ExecuteNonQuery();
+                    }
+                }
             }
-
+                     
             // 先找出目前 WCS_Task 中 dstatus = 2 的項目
             string select3Sql = "SELECT wcstono, wcstosno FROM WCS_Task WHERE dstatus = 2";
             var list = new List<(string no, string sno)>();
@@ -897,7 +915,7 @@ namespace PLC_ver1
                     client.Write(car1Address.moveToMiddle, true);
                     Thread.Sleep(500); //讓系統停一下預防傳到PLC有延遲會讀不到改值
 
-                    //有啟動的話車會工作，這時候再把M4014關掉
+                    //有啟動的話車會工作，這時候再把M4015關掉
                     if (client.ReadBoolean(car1Address.carWorking).Value == true)
                     {
                         client.Write(car1Address.moveToMiddle, false);
@@ -913,7 +931,7 @@ namespace PLC_ver1
                     client.Write(car2Address.moveToBack, true);
                     Thread.Sleep(500); //讓系統停一下預防傳到PLC有延遲會讀不到改值
 
-                    //有啟動的話車會工作，這時候再把M4015關掉
+                    //有啟動的話車會工作，這時候再把M4017關掉
                     if (client.ReadBoolean(car2Address.carWorking).Value == true)
                     {
                         client.Write(car2Address.moveToBack, false);
@@ -929,7 +947,7 @@ namespace PLC_ver1
                     client.Write(car2Address.moveToMiddle, true);
                     Thread.Sleep(500); //讓系統停一下預防傳到PLC有延遲會讀不到改值
 
-                    //有啟動的話車會工作，這時候再把M4017關掉
+                    //有啟動的話車會工作，這時候再把M4015關掉
                     if (client.ReadBoolean(car2Address.carWorking).Value == true)
                     {
                         client.Write(car2Address.moveToMiddle, false);
@@ -1052,6 +1070,28 @@ namespace PLC_ver1
             int lastBayno = 0;
             int lastLevelno = 0;
 
+            //板材要傳的信息要先看PLCstart // 2025/10/9 Alan : 太多地方要用板材，不管怎樣檢查車完成作業時都再啟用 
+            if (_taskInfo.PLCstart == "C")
+            {
+                client.Write("M1556", false);
+                client.Write("M1557", false);
+            }
+            else if (_taskInfo.PLCstart == "Y")
+            {
+                string plateToUse = move == "in" ? _taskInfo.mPLCPlate : _taskInfo.PLCPlate;
+                //根據Plate來寫入要啟用哪個板材
+                if (plateToUse == "1")
+                {
+                    client.Write("M1556", true);
+                    client.Write("M1557", false);
+                }
+                else if (plateToUse == "2")
+                {
+                    client.Write("M1557", true);
+                    client.Write("M1556", false);
+                }
+            }
+
             // agvid是一車的時候
             if (carid == "car1" && move == "out")
             {                
@@ -1091,27 +1131,7 @@ namespace PLC_ver1
                     client.Write(carAddress.bayAddress_Out, _taskInfo.bayno);    // 行
                     client.Write(carAddress.levelAddress_Out, _taskInfo.levelno);  // 層
                     client.Write("D930", int.Parse(_taskInfo.PLCthickness)); //板厚
-
-                    //板材要傳的信息要先看PLCstart
-                    if (_taskInfo.PLCstart == "C")
-                    {
-                        client.Write("M1556", false);
-                        client.Write("M1557", false);
-                    }
-                    else if (_taskInfo.PLCstart == "Y")
-                    {
-                        //根據Plate來寫入要啟用哪個板材
-                        if (_taskInfo.PLCPlate == "1")
-                        {
-                            client.Write("M1556", true);
-                            client.Write("M1557", false);
-                        }
-                        else if (_taskInfo.PLCPlate == "2")
-                        {
-                            client.Write("M1557", true);
-                            client.Write("M1556", false);
-                        }
-                    }
+                    
                     Thread.Sleep(1000); //怕寫太快有問題，這邊sleep一下讓上面的資訊能確實進去
                     ConfirmActivate(carAddress.carActive); //確保啟動車一
                     log.WriteWCSLog(_taskInfo, conn, "啟動車"); // 啟動車後要寫log
@@ -1124,13 +1144,13 @@ namespace PLC_ver1
                 }
                 // 車有想要的棧板且沒有在動作(代表他在外面)，而且他沒有在上面被return True，代表他停錯位置了，要移動他到對的位置
                 else if (havePlate && sameLocation && !carActive && _taskInfo.asrstype == "1")
-                {
+                {                    
                     ConfirmActivate(carAddress.moveToMiddle);
                     return false;
                 }
                 // 車有想要的棧板且沒有在動作(代表他在外面)，而且他沒有在上面被return True，代表他停錯位置了，要移動他到對的位置
                 else if (havePlate && sameLocation && !carActive && _taskInfo.asrstype == "0")
-                {
+                {                   
                     ConfirmActivate(carAddress.moveToBack);
                     return false;
                 }
@@ -1191,7 +1211,7 @@ namespace PLC_ver1
                 }
                 // 車有想要的棧板且沒有在動作(代表他在外面)，而且他沒有在上面被return True，代表他停錯位置了，要移動他到對的位置
                 else if(havePlate && sameLocation && !carActive && _taskInfo.asrstype == "1")
-                {
+                {                    
                     ConfirmActivate(carAddress.moveToMiddle);
                     return false;
                 }
@@ -1258,7 +1278,7 @@ namespace PLC_ver1
                 }
                 // 車有想要的棧板且沒有在動作(代表他在外面)，而且他沒有在上面被return True，代表他停錯位置了，要移動他到對的位置
                 else if (havePlate && sameLocation && !carActive && _taskInfo.asrstype == "1")
-                {
+                {                    
                     ConfirmActivate(carAddress.moveToMiddle);
                     return false;
                 }
@@ -1313,27 +1333,7 @@ namespace PLC_ver1
                     client.Write(carAddress.bayAddress_Out, _taskInfo.bayno);    // 行
                     client.Write(carAddress.levelAddress_Out, _taskInfo.levelno);  // 層
                     client.Write("D930", int.Parse(_taskInfo.PLCthickness)); //板厚
-
-                    //板材要傳的信息要先看PLCstart
-                    if (_taskInfo.PLCstart == "C")
-                    {
-                        client.Write("M1556", false);
-                        client.Write("M1557", false);
-                    }
-                    else if (_taskInfo.PLCstart == "Y")
-                    {
-                        //根據Plate來寫入要啟用哪個板材
-                        if (_taskInfo.PLCPlate == "1")
-                        {
-                            client.Write("M1556", true);
-                            client.Write("M1557", false);
-                        }
-                        else if (_taskInfo.PLCPlate == "2")
-                        {
-                            client.Write("M1557", true);
-                            client.Write("M1556", false);
-                        }
-                    }
+                   
                     Thread.Sleep(1000); //怕寫太快有問題，這邊sleep一下讓上面的資訊能確實進去
                     ConfirmActivate(carAddress.carActive); //確保啟動車二
                     log.WriteWCSLog(_taskInfo, conn, "啟動車"); // 啟動車後要寫log
@@ -1346,13 +1346,13 @@ namespace PLC_ver1
                 }
                 // 車有想要的棧板且沒有在動作(代表他在外面)，而且他沒有在上面被return True，代表他停錯位置了，要移動他到對的位置
                 else if (havePlate && sameLocation && !carActive && _taskInfo.asrstype == "1")
-                {
+                {                    
                     ConfirmActivate(carAddress.moveToMiddle);
                     return false;
                 }
                 // 車有想要的棧板且沒有在動作(代表他在外面)，而且他沒有在上面被return True，代表他停錯位置了，要移動他到對的位置
                 else if (havePlate && sameLocation && !carActive && _taskInfo.asrstype == "0")
-                {
+                {                    
                     ConfirmActivate(carAddress.moveToBack);
                     return false;
                 }
@@ -1396,7 +1396,7 @@ namespace PLC_ver1
                 numberLegit = aislenoIn != 0 && baynoIn != 0 && levelnoIn != 0;
                 if (!numberLegit)
                 {
-                    tbTestMsg.Text = $"{agvid}存入數字不合理!\r\n";
+                    tbTestMsg.Text += $"{agvid}存入數字不合理!\r\n";
                     if (!canWriteIn)
                     {
                         tbTestMsg.Text += "啟動M4008\r\n";
