@@ -28,6 +28,7 @@ namespace PLC_ver1
         public string carWorking { get; set; } = "";
         public string carArriveBack { get; set; } = "";
         public string carArriveMid { get; set; } = "";
+        public string carArriveFront { get; set; } = "";
         public string carActive { get; set; } = "";
 
         public string moveToBack { get; set; } = "";
@@ -55,7 +56,7 @@ namespace PLC_ver1
             aisleAddress_In_W = "D3015", bayAddress_In_W = "D3016", levelAddress_In_W = "D3017",
             aisleAddress_In_R = "D3055", bayAddress_In_R = "D3056", levelAddress_In_R = "D3057",
             lastAisleAddress_Out = "D3031", lastBayAddress_Out = "D3032", lastLevelAddress_Out = "D3033",
-            havePlate = "M4004", carWorking = "M4022", carArriveMid = "M4001", carArriveBack = "M4018", carActive = "M1011",
+            havePlate = "M4004", carWorking = "M4022", carArriveMid = "M4001", carArriveBack = "M4018", carArriveFront = "M4020", carActive = "M1011",
             moveToMiddle = "M4014", moveToBack = "M4016"
         }},
         { "car2", new CarConfig {
@@ -63,9 +64,8 @@ namespace PLC_ver1
             aisleAddress_In_W = "D3025", bayAddress_In_W = "D3026", levelAddress_In_W = "D3027",
             aisleAddress_In_R = "D3065", bayAddress_In_R = "D3066", levelAddress_In_R = "D3067",
             lastAisleAddress_Out = "D3041", lastBayAddress_Out = "D3042", lastLevelAddress_Out = "D3043",
-            havePlate = "M4005", carWorking = "M4023", carArriveMid = "M4002", carArriveBack = "M4019", carActive = "M1012",
-            moveToMiddle = "M4015", moveToBack = "M4017"
-            
+            havePlate = "M4005", carWorking = "M4023", carArriveMid = "M4002", carArriveBack = "M4019", carArriveFront = "M4021", carActive = "M1012",
+            moveToMiddle = "M4015", moveToBack = "M4017"            
         }},
         { "car3", new CarConfig{}
 

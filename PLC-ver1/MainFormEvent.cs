@@ -88,55 +88,58 @@ namespace PLC_ver1
         //所有PLC的狀態
         private void getAllPLCData()
         {
-            string result = "";
-            result += "取出列(一):    " + client.ReadInt16("D3011").Value.ToString() + "\r\n";
-            result += "取出行(一):    " + client.ReadInt16("D3012").Value.ToString() + "\r\n";
-            result += "取出層(一):    " + client.ReadInt16("D3013").Value.ToString() + "\r\n";
+            var result = new StringBuilder();            
+            var carOneAdrs = MappingManager.carConfigs["car1"];
+            var carTwoAdrs = MappingManager.carConfigs["car2"];
+            var suckerAdrs = MappingManager.suckerConfig;
+            result.AppendLine("取出列(一):    " + client.ReadInt16(carOneAdrs.aisleAddress_Out).Value.ToString());
+            result.AppendLine("取出行(一):    " + client.ReadInt16(carOneAdrs.bayAddress_Out).Value.ToString());
+            result.AppendLine("取出層(一):    " + client.ReadInt16(carOneAdrs.levelAddress_Out).Value.ToString());
 
-            result += "存入列(一):    " + client.ReadInt16("D3015").Value.ToString() + "\r\n";
-            result += "存入行(一):    " + client.ReadInt16("D3016").Value.ToString() + "\r\n";
-            result += "存入層(一):    " + client.ReadInt16("D3017").Value.ToString() + "\r\n";
+            result.AppendLine("存入列(一):    " + client.ReadInt16(carOneAdrs.aisleAddress_In_R).Value.ToString());
+            result.AppendLine("存入行(一):    " + client.ReadInt16(carOneAdrs.bayAddress_In_R).Value.ToString());
+            result.AppendLine("存入層(一):    " + client.ReadInt16(carOneAdrs.levelAddress_In_R).Value.ToString());
 
-            result += "取出列(二):    " + client.ReadInt16("D3021").Value.ToString() + "\r\n";
-            result += "取出行(二):    " + client.ReadInt16("D3022").Value.ToString() + "\r\n";
-            result += "取出層(二):    " + client.ReadInt16("D3023").Value.ToString() + "\r\n";
+            result.AppendLine("取出列(二):    " + client.ReadInt16(carTwoAdrs.aisleAddress_Out).Value.ToString());
+            result.AppendLine("取出行(二):    " + client.ReadInt16(carTwoAdrs.bayAddress_Out).Value.ToString());
+            result.AppendLine("取出層(二):    " + client.ReadInt16(carTwoAdrs.levelAddress_Out).Value.ToString());
 
-            result += "存入列(二):    " + client.ReadInt16("D3025").Value.ToString() + "\r\n";
-            result += "存入行(二):    " + client.ReadInt16("D3026").Value.ToString() + "\r\n";
-            result += "存入層(二):    " + client.ReadInt16("D3027").Value.ToString() + "\r\n";
+            result.AppendLine("存入列(二):    " + client.ReadInt16(carTwoAdrs.aisleAddress_In_R).Value.ToString());
+            result.AppendLine("存入行(二):    " + client.ReadInt16(carTwoAdrs.bayAddress_In_R).Value.ToString());
+            result.AppendLine("存入層(二):    " + client.ReadInt16(carTwoAdrs.levelAddress_In_R).Value.ToString());
 
-            result += "板厚:    " + client.ReadInt16("D930").Value.ToString() + "\r\n";
+            result.AppendLine("板厚:    " + client.ReadInt16("D930").Value.ToString());
 
-            result += "異常:    " + (client.ReadBoolean("M150").Value ? "異常中" : "沒有異常") + "\r\n";
+            result.AppendLine("異常:    " + (client.ReadBoolean("M150").Value ? "異常中" : "沒有異常"));
 
-            result += "運輸車(一):    " + (client.ReadBoolean("M1001").Value ? "啟用" : "關閉") + "\r\n";
-            result += "運輸車(二):    " + (client.ReadBoolean("M1002").Value ? "啟用" : "關閉") + "\r\n";
+            result.AppendLine("運輸車(一):    " + (client.ReadBoolean(carOneAdrs.carActive).Value ? "啟用" : "關閉"));
+            result.AppendLine("運輸車(二):    " + (client.ReadBoolean(carTwoAdrs.carActive).Value ? "啟用" : "關閉"));
 
-            result += "吸盤到車(一)吸料中:    " + (client.ReadBoolean("M1410").Value ? "到車(一)吸料中" : "無") + "\r\n";
-            result += "吸盤到車(二)吸料中:    " + (client.ReadBoolean("M1411").Value ? "到車(二)吸料中" : "無") + "\r\n";
+            result.AppendLine("吸盤到車(一)吸料中:    " + (client.ReadBoolean(suckerAdrs.oneToThree).Value ? "到車(一)吸料中" : "無"));
+            result.AppendLine("吸盤到車(二)吸料中:    " + (client.ReadBoolean(suckerAdrs.twoToThree).Value ? "到車(二)吸料中" : "無"));
 
-            result += "運輸車(一):    " + (client.ReadBoolean("M301").Value ? "動作中" : "閒置中") + "\r\n";
-            result += "運輸車(二):    " + (client.ReadBoolean("M601").Value ? "動作中" : "閒置中") + "\r\n";
+            result.AppendLine("運輸車(一):    " + (client.ReadBoolean(carOneAdrs.carWorking).Value ? "動作中" : "閒置中"));
+            result.AppendLine("運輸車(二):    " + (client.ReadBoolean(carTwoAdrs.carWorking).Value ? "動作中" : "閒置中"));
 
-            result += "板材4*8:    " + (client.ReadBoolean("M1556").Value ? "4*8啟用中" : "無") + "\r\n";
-            result += "板材5*10:    " + (client.ReadBoolean("M1557").Value ? "5*10啟用中" : "無") + "\r\n";
+            result.AppendLine("板材4*8:    " + (client.ReadBoolean("M1556").Value ? "4*8啟用中" : "無"));
+            result.AppendLine("板材5*10:    " + (client.ReadBoolean("M1557").Value ? "5*10啟用中" : "無"));
 
-            result += "PC使用中:    " + (client.ReadBoolean("M4000").Value ? "PC使用中" : "無  ") + "\r\n";
+            result.AppendLine("PC使用中:    " + (client.ReadBoolean("M4000").Value ? "PC使用中" : "無  "));
 
-            result += "車(一)到達:    " + (client.ReadBoolean("M4001").Value ? "車(一)抵達吸盤位置" : "無") + "\r\n";
-            result += "車(二)到達:    " + (client.ReadBoolean("M4002").Value ? "車(二)抵達吸盤位置" : "無") + "\r\n";
+            result.AppendLine("車(一)到達:    " + (client.ReadBoolean(carOneAdrs.carArriveMid).Value ? "車(一)抵達吸盤位置" : "無"));
+            result.AppendLine("車(二)到達:    " + (client.ReadBoolean(carTwoAdrs.carArriveMid).Value ? "車(二)抵達吸盤位置" : "無"));
 
-            result += "車(一)有無棧板:    " + (client.ReadBoolean("M4004").Value ? "有" : "無") + "\r\n";
-            result += "車(二)有無棧板:    " + (client.ReadBoolean("M4005").Value ? "無" : "無") + "\r\n";
+            result.AppendLine("車(一)有無棧板:    " + (client.ReadBoolean(carOneAdrs.havePlate).Value ? "有" : "無"));
+            result.AppendLine("車(二)有無棧板:    " + (client.ReadBoolean(carTwoAdrs.havePlate).Value ? "無" : "無"));
 
-            result += "車(一)在後定位:    " + (client.ReadBoolean("M4018").Value ? "是" : "否") + "\r\n";
-            result += "車(二)在後定位:    " + (client.ReadBoolean("M4019").Value ? "是" : "否") + "\r\n";
-            result += "車(一)在前定位:    " + (client.ReadBoolean("M4020").Value ? "是" : "否") + "\r\n";
-            result += "車(二)在前定位:    " + (client.ReadBoolean("M4021").Value ? "是" : "否") + "\r\n";
+            result.AppendLine("車(一)在後定位:    " + (client.ReadBoolean(carOneAdrs.carArriveBack).Value ? "是" : "否"));
+            result.AppendLine("車(二)在後定位:    " + (client.ReadBoolean(carTwoAdrs.carArriveBack).Value ? "是" : "否"));
+            result.AppendLine("車(一)在前定位:    " + (client.ReadBoolean(carOneAdrs.carArriveFront).Value ? "是" : "否"));
+            result.AppendLine("車(二)在前定位:    " + (client.ReadBoolean(carTwoAdrs.carArriveFront).Value ? "是" : "否"));
 
-            result += "吸盤完成一次動作:    " + (client.ReadBoolean("M4003").Value ? "已完成該次動作" : "無") + "\r\n";
+            result.AppendLine("吸盤完成一次動作:    " + (client.ReadBoolean(suckerAdrs.finishOnce).Value ? "已完成該次動作" : "無"));
 
-            tbShow.Text = result;
+            tbShow.Text = result.ToString();
         }
 
         //關閉時把PC使用中欄位改為false
@@ -163,6 +166,12 @@ namespace PLC_ver1
                 updateCmd.Parameters.AddWithValue("@compid", compid);
                 updateCmd.Parameters.AddWithValue("@siteid", siteid);
                 updateCmd.ExecuteNonQuery();
+            }
+            // 接著更新 WCS_Task 全部欄位
+            string updateTaskSql = "UPDATE WCS_Task SET plcstatus = 1, PLCstart = '', dstatus = 1 where PLCstart != ''";
+            using (SqlCommand cmd = new SqlCommand(updateTaskSql, conn))
+            {
+                cmd.ExecuteNonQuery();
             }
         }
         //錯誤發生時的處理
@@ -231,7 +240,10 @@ namespace PLC_ver1
 
             // 接著更新 WCS_Task 全部欄位
             string updateTaskSql = "UPDATE WCS_Task SET plcstatus = 1, PLCstart = 'N', dstatus = 1";
-            new SqlCommand(updateTaskSql, conn).ExecuteNonQuery();
+            using (SqlCommand cmd = new SqlCommand(updateTaskSql, conn))
+            {
+                cmd.ExecuteNonQuery();
+            }
 
             // 再回去更新 WCS_TransOrder_d
             foreach (var (no, sno) in list)
