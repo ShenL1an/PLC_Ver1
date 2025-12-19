@@ -168,7 +168,7 @@ namespace PLC_ver1
                 updateCmd.ExecuteNonQuery();
             }
             // 接著更新 WCS_Task 全部欄位
-            string updateTaskSql = "UPDATE WCS_Task SET plcstatus = 1, PLCstart = '', dstatus = 1 where PLCstart != ''";
+            string updateTaskSql = "UPDATE WCS_Task SET plcstatus = 1, PLCstart = '', dstatus = '1' where PLCstart != ''";
             using (SqlCommand cmd = new SqlCommand(updateTaskSql, conn))
             {
                 cmd.ExecuteNonQuery();
@@ -226,7 +226,7 @@ namespace PLC_ver1
             }
                      
             // 先找出目前 WCS_Task 中 dstatus = 2 的項目
-            string select3Sql = "SELECT wcstono, wcstosno FROM WCS_Task WHERE dstatus = 2";
+            string select3Sql = "SELECT wcstono, wcstosno FROM WCS_Task WHERE dstatus = '2'";
             var list = new List<(string no, string sno)>();
 
             using (var cmd = new SqlCommand(select3Sql, conn))
@@ -239,7 +239,7 @@ namespace PLC_ver1
             }
 
             // 接著更新 WCS_Task 全部欄位
-            string updateTaskSql = "UPDATE WCS_Task SET plcstatus = 1, PLCstart = 'N', dstatus = 1";
+            string updateTaskSql = "UPDATE WCS_Task SET plcstatus = 1, PLCstart = 'N', dstatus = '1'";
             using (SqlCommand cmd = new SqlCommand(updateTaskSql, conn))
             {
                 cmd.ExecuteNonQuery();
@@ -393,6 +393,12 @@ namespace PLC_ver1
                         mPLCPlate = reader["mPLCPlate"]?.ToString() ?? ""
                     };
                 }
+                // 2025/10/17 Alan : read()沒有資料時就直接還M4000然後return，不然他根據上一次的_taskInfo可能會繼續往下跑
+                else
+                {
+                    client.Write("M4000", false);
+                    return;
+                }
             }
             #endregion
 
@@ -474,6 +480,7 @@ namespace PLC_ver1
                         else if (carDoneWork && _taskInfo.PLCstart == "C")
                         {
                             testMsg += "此單為C，現場人員作業中\r\n";
+                            taskRunningM = false;
                             tbTestMsg.Text = testMsg;
                         }
                         else
@@ -505,6 +512,7 @@ namespace PLC_ver1
                         {
                             testMsg += "此單為C，現場人員作業中\r\n";
                             tbTestMsg.Text = testMsg;
+                            taskRunningM = false;
                         }
                         else
                         {
@@ -548,6 +556,11 @@ namespace PLC_ver1
                         {
                             car2DoneWork = CarWorkCheck(_taskInfo.agvidin, "in");
                         }
+                        // 2025/10/16 Alan : agvidin還有car3的情況，但他不會做事，為了方便我們直接把car2DoneWork變成true來進吸盤
+                        else if(car1DoneWork && _taskInfo.agvidin == "car3")
+                        {
+                            car2DoneWork = true;
+                        }
 
                         //當車一和車二都完成作業才可以往下，只有PLCstart是Y的情況要跑吸盤
                         if (car1DoneWork && car2DoneWork && _taskInfo.PLCstart == "Y")
@@ -578,6 +591,11 @@ namespace PLC_ver1
                         if (car2DoneWork && _taskInfo.agvidin == "car1")
                         {
                             car1DoneWork = CarWorkCheck(_taskInfo.agvidin, "in");
+                        }
+                        // 2025/10/16 Alan : agvidin還有car3的情況，但他不會做事，為了方便我們直接把car1DoneWork變成true來進吸盤
+                        else if (car2DoneWork && _taskInfo.agvidin == "car3")
+                        {
+                            car1DoneWork = true;
                         }
 
                         //當車一和車二都完成作業才可以往下，只有PLCstart是Y的情況要跑吸盤，只有PLCstart是Y的情況要跑吸盤
@@ -628,7 +646,7 @@ namespace PLC_ver1
             // 更新 WCS_Task
             string updateTaskSql = @"
                 UPDATE WCS_Task
-                SET dstatus = 2,
+                SET dstatus = '2',
                     starttime = ISNULL(starttime, GETDATE())
                 WHERE wcstono = @wcsmno and compid = @compid and siteid = @siteid";
 
@@ -643,7 +661,7 @@ namespace PLC_ver1
             // 更新 WCS_TransOrder_d
             string updateDetailSql = @"
                 UPDATE WCS_TransOrder_d
-                SET dstatus = 2,
+                SET dstatus = '2',
                     starttime = ISNULL(starttime, GETDATE())
                 WHERE wcsmno = @wcstono AND wcssno = @wcstosno and compid = @compid and siteid = @siteid";
 
@@ -731,7 +749,7 @@ namespace PLC_ver1
                 //更新 WCS_TransOrder_d 狀態與結束時間
                 string finishDetailSql = @"
                     UPDATE WCS_TransOrder_d
-                    SET dstatus = 3,
+                    SET dstatus = '3',
                         endtime = GETDATE(),
                         alrqty = @alrqty
                     WHERE compid = @compid AND siteid = @siteid AND wcsmno = @wcstono AND wcssno = @wcstosno";
@@ -1394,6 +1412,7 @@ namespace PLC_ver1
             bool canWriteIn = false;
             bool numberLegit = false;
             bool lastNumberLegit = false;
+            bool havePlate = false;
 
             // 幫勝泰判斷存入值合不合理
             if (agvid == "car1")
@@ -1403,10 +1422,12 @@ namespace PLC_ver1
                 baynoIn = client.Read<Int16>(carAddress.bayAddress_In_R).Value;
                 levelnoIn = client.Read<Int16>(carAddress.levelAddress_In_R).Value;
                 canWriteIn = client.ReadBoolean("M4008").Value;
+                // 2025/11/19 Alan : 有棧板的時候才需要判斷存入數字合不合理
+                havePlate = client.ReadBoolean(carAddress.havePlate).Value;
                 tbTestMsg.Text += $"{agvid} 現在存入 = {aislenoIn}, {baynoIn}, {levelnoIn}, {(canWriteIn ? "能" : "不能")} 寫入\r\n";
 
                 numberLegit = aislenoIn != 0 && baynoIn != 0 && levelnoIn != 0;
-                if (!numberLegit)
+                if (!numberLegit && havePlate)
                 {
                     tbTestMsg.Text += $"{agvid}存入數字不合理!\r\n";
                     if (!canWriteIn)
@@ -1451,10 +1472,12 @@ namespace PLC_ver1
                 baynoIn = client.Read<Int16>(carAddress.bayAddress_In_R).Value;
                 levelnoIn = client.Read<Int16>(carAddress.levelAddress_In_R).Value;
                 canWriteIn = client.ReadBoolean("M4008").Value;
+                // 2025/11/19 Alan : 有棧板的時候才需要判斷存入數字合不合理
+                havePlate = client.ReadBoolean(carAddress.havePlate).Value;
                 tbTestMsg.Text += $"{agvid} 現在存入 = {aislenoIn}, {baynoIn}, {levelnoIn}, {(canWriteIn ? "能" : "不能")} 寫入\r\n";
 
                 numberLegit = aislenoIn != 0 && baynoIn != 0 && levelnoIn != 0;
-                if (!numberLegit)
+                if (!numberLegit && havePlate)
                 {
                     tbTestMsg.Text += $"{agvid}存入數字不合理!\r\n";
                     if (!canWriteIn)
