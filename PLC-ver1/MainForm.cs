@@ -67,6 +67,7 @@ namespace PLC_ver1
                 //讀取error的Timer設定
                 errorTimer.Interval = errorLoopInterval; //每"指定時間"讀一次
                 errorTimer.Tick += ErrorRead;
+                errorTimer.Start();
             }
 
         }
@@ -111,6 +112,7 @@ namespace PLC_ver1
             bool error = client.ReadBoolean("M150").Value;
             bool suckerReady = client.ReadBoolean(suckerAddress.suckerReady).Value;
             bool onSiteActioning = client.ReadBoolean("M4013").Value; // 看是否現場人員操作中
+            bool isStop = CheckUIStop(); // 2025/12/26 Alan : 多判斷一個是不是緊急停止，因為現場有按了之後該次片數會算的錯誤，我猜是因為剛好tick跑到這裡然後沒有應對
             if (error)
             {
                 var errors = PlcErrorMessages.ReadAllError();
@@ -122,7 +124,7 @@ namespace PLC_ver1
                 HandleOnSiteActioning();
                 return;
             }
-            else if(!suckerReady)
+            else if(!suckerReady || isStop)
             {
                 return;
             }
@@ -255,6 +257,15 @@ namespace PLC_ver1
             {
                 HandleOnSiteActioning();
                 return;
+            }
+            // 2025/12/22 Alan : 沒檢查到錯誤時，如果Timer是關著的要再啟動
+            else
+            {
+                if(!ioTimer.Enabled)
+                {
+                    tbTestMsg.Text += "主流程重啟";
+                    ioTimer.Start();
+                }                
             }
         }
 

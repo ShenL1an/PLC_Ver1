@@ -125,6 +125,7 @@ namespace PLC_ver1
             result.AppendLine("板材5*10:    " + (client.ReadBoolean("M1557").Value ? "5*10啟用中" : "無"));
 
             result.AppendLine("PC使用中:    " + (client.ReadBoolean("M4000").Value ? "PC使用中" : "無  "));
+            result.AppendLine("現場人員操作中:    " + (client.ReadBoolean("M4013").Value ? "現場使用中" : "無"));
 
             result.AppendLine("車(一)到達:    " + (client.ReadBoolean(carOneAdrs.carArriveMid).Value ? "車(一)抵達吸盤位置" : "無"));
             result.AppendLine("車(二)到達:    " + (client.ReadBoolean(carTwoAdrs.carArriveMid).Value ? "車(二)抵達吸盤位置" : "無"));
@@ -138,6 +139,9 @@ namespace PLC_ver1
             result.AppendLine("車(二)在前定位:    " + (client.ReadBoolean(carTwoAdrs.carArriveFront).Value ? "是" : "否"));
 
             result.AppendLine("吸盤完成一次動作:    " + (client.ReadBoolean(suckerAdrs.finishOnce).Value ? "已完成該次動作" : "無"));
+            result.AppendLine("主流程的Timer:   " + (ioTimer.Enabled ? "啟動中" : "關閉中"));
+            result.AppendLine("吸盤流程的Timer:   " + (suckerTimer.Enabled ? "啟動中" : "關閉中"));
+            result.AppendLine("讀取錯誤的Timer:   " + (errorTimer.Enabled ? "啟動中" : "關閉中"));
 
             tbShow.Text = result.ToString();
         }
@@ -330,24 +334,10 @@ namespace PLC_ver1
         private void HandlePlcNormal()
         {
             #region --- 看是否緊急停止 ---
-            string checkSql = @"
-                SELECT TOP 1 *
-                FROM WCS_PLC_Status
-                where compid = @compid AND siteid = @siteid AND webstatus = 'P'";
-            using (SqlCommand cmd = new SqlCommand(checkSql, conn))
+            bool isStop = CheckUIStop();
+            if(isStop)
             {
-                // 加入參數
-                cmd.Parameters.AddWithValue("@compid", compid);
-                cmd.Parameters.AddWithValue("@siteid", siteid);
-
-                using (SqlDataReader reader = cmd.ExecuteReader())
-                {
-                    if (reader.Read())
-                    {
-                        client.Write("M4000", false);
-                        return;
-                    }
-                }
+                return;
             }
             #endregion --- 看是否緊急停止 ---
 
@@ -1460,7 +1450,7 @@ namespace PLC_ver1
                         }
                     }
                 }            
-                else if (numberLegit)
+                else if (numberLegit || !havePlate) // 2025/12/22 Alan : 沒棧板時不用判斷合不合理
                 {
                     return true;
                 }
@@ -1510,7 +1500,7 @@ namespace PLC_ver1
                         }
                     }
                 }               
-                else if (numberLegit)
+                else if (numberLegit || !havePlate) // 2025/12/22 Alan : 沒棧板時不用判斷合不合理
                 {
                     return true;
                 }
@@ -1523,6 +1513,32 @@ namespace PLC_ver1
             return false;
         }
 
+        private bool CheckUIStop()
+        {
+            string checkSql = @"
+                SELECT TOP 1 *
+                FROM WCS_PLC_Status
+                where compid = @compid AND siteid = @siteid AND webstatus = 'P'";
+            using (SqlCommand cmd = new SqlCommand(checkSql, conn))
+            {
+                // 加入參數
+                cmd.Parameters.AddWithValue("@compid", compid);
+                cmd.Parameters.AddWithValue("@siteid", siteid);
+
+                using (SqlDataReader reader = cmd.ExecuteReader())
+                {
+                    if (reader.Read())
+                    {
+                        client.Write("M4000", false);
+                        return true;
+                    }
+                    else
+                    {
+                        return false;
+                    }
+                }
+            }
+        }
 
     }
 }
