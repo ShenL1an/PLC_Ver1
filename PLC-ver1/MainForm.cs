@@ -126,6 +126,7 @@ namespace PLC_ver1
             }
             else if(!suckerReady || isStop)
             {
+                ResetCustomFlag();
                 return;
             }
             else

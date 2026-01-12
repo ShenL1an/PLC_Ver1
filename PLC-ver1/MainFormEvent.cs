@@ -981,13 +981,13 @@ namespace PLC_ver1
             //吸盤車一到車三
             else if (address == suckerAddress.oneToThree)
             {
-                while (client.ReadBoolean(suckerAddress.finishOnce).Value == true)
+                while (client.ReadBoolean(suckerAddress.isWorking).Value == false)
                 {
                     client.Write(suckerAddress.oneToThree, true);
                     Thread.Sleep(500); //讓系統停一下預防傳到PLC有延遲會讀不到改值
 
-                    //有啟動的話吸盤完成一次會變false，這時候再把M1410關掉
-                    if (client.ReadBoolean(suckerAddress.finishOnce).Value == false)
+                    //有啟動的話吸盤動作中會變true，這時候再把M1410關掉
+                    if (client.ReadBoolean(suckerAddress.isWorking).Value == true)
                     {
                         client.Write(suckerAddress.oneToThree, false);
                         suckerWorking = true;
@@ -998,13 +998,13 @@ namespace PLC_ver1
             //吸盤車二到車三
             else if (address == suckerAddress.twoToThree)
             {
-                while (client.ReadBoolean(suckerAddress.finishOnce).Value == true)
+                while (client.ReadBoolean(suckerAddress.isWorking).Value == false)
                 {
                     client.Write(suckerAddress.twoToThree, true);
                     Thread.Sleep(500); //讓系統停一下預防傳到PLC有延遲會讀不到改值
 
-                    //有啟動的話吸盤完成一次會變false，這時候再把M1411關掉
-                    if (client.ReadBoolean(suckerAddress.finishOnce).Value == false)
+                    //有啟動的話吸盤動作中會變true，這時候再把M1411關掉
+                    if (client.ReadBoolean(suckerAddress.isWorking).Value == true)
                     {
                         client.Write(suckerAddress.twoToThree, false);
                         suckerWorking = true;
@@ -1015,13 +1015,13 @@ namespace PLC_ver1
             //吸盤車一到車二
             else if (address == suckerAddress.oneToTwo)
             {
-                while (client.ReadBoolean(suckerAddress.finishOnce).Value == true)
+                while (client.ReadBoolean(suckerAddress.isWorking).Value == false)
                 {
                     client.Write(suckerAddress.oneToTwo, true);
                     Thread.Sleep(500); //讓系統停一下預防傳到PLC有延遲會讀不到改值
 
-                    //有啟動的話吸盤完成一次會變false，這時候再把M1003關掉
-                    if (client.ReadBoolean(suckerAddress.finishOnce).Value == false)
+                    //有啟動的話吸盤動作中會變true，這時候再把M1003關掉
+                    if (client.ReadBoolean(suckerAddress.isWorking).Value == true)
                     {
                         client.Write(suckerAddress.oneToTwo, false);
                         suckerWorking = true;
@@ -1032,13 +1032,13 @@ namespace PLC_ver1
             //吸盤車二到車一
             else if (address == suckerAddress.twoToOne)
             {
-                while (client.ReadBoolean(suckerAddress.finishOnce).Value == true)
+                while (client.ReadBoolean(suckerAddress.isWorking).Value == false)
                 {
                     client.Write(suckerAddress.twoToOne, true);
                     Thread.Sleep(500); //讓系統停一下預防傳到PLC有延遲會讀不到改值
 
-                    //有啟動的話吸盤完成一次會變false，這時候再把M1004關掉
-                    if (client.ReadBoolean(suckerAddress.finishOnce).Value == false)
+                    //有啟動的話吸盤動作中會變true，這時候再把M1004關掉
+                    if (client.ReadBoolean(suckerAddress.isWorking).Value == true)
                     {
                         client.Write(suckerAddress.twoToOne, false);
                         suckerWorking = true;

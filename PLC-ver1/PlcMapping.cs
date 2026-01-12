@@ -44,6 +44,7 @@ namespace PLC_ver1
         public string twoToThree { get; } = "M1411";
         public string suckerReady { get; } = "M4010";
         public string finishOnce { get; } = "M4003";
+        public string isWorking { get; } = "M4024";
     }
 
     public static class MappingManager
