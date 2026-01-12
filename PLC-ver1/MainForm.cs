@@ -147,7 +147,6 @@ namespace PLC_ver1
                         plcAction = 1; //PLC動作變為1(吸盤做動)
                     }
                     
-
                     //看是否完成來執行邏輯
                     bool finishOnce = client.ReadBoolean(suckerAddress.finishOnce).Value;
                     if (finishOnce)

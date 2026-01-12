@@ -88,7 +88,7 @@ namespace PLC_ver1
         //所有PLC的狀態
         private void getAllPLCData()
         {
-            var result = new StringBuilder();            
+            var result = new StringBuilder();
             var carOneAdrs = MappingManager.carConfigs["car1"];
             var carTwoAdrs = MappingManager.carConfigs["car2"];
             var suckerAdrs = MappingManager.suckerConfig;
@@ -159,6 +159,8 @@ namespace PLC_ver1
         // 現場人員操作中時的處理
         private void HandleOnSiteActioning()
         {
+            ResetCustomFlag(); // 重置flag (觀望一下)
+
             string updateSql = @"
                     UPDATE WCS_PLC_Status
                     SET plcstatue = @plcstatue
@@ -184,6 +186,7 @@ namespace PLC_ver1
             // 先停下Timer避免重複讀取導致錯誤
             ioTimer.Stop();
             suckerTimer.Stop();
+            ResetCustomFlag(); // 重置flag
 
             //PC使用中off掉
             client.Write("M4000", false);
@@ -228,7 +231,7 @@ namespace PLC_ver1
                     }
                 }
             }
-                     
+
             // 先找出目前 WCS_Task 中 dstatus = 2 的項目
             string select3Sql = "SELECT wcstono, wcstosno FROM WCS_Task WHERE dstatus = '2'";
             var list = new List<(string no, string sno)>();
@@ -335,7 +338,7 @@ namespace PLC_ver1
         {
             #region --- 看是否緊急停止 ---
             bool isStop = CheckUIStop();
-            if(isStop)
+            if (isStop)
             {
                 return;
             }
@@ -453,7 +456,7 @@ namespace PLC_ver1
                     {
                         testMsg += "進來car1的情況了\r\n";
                         tbTestMsg.Text = testMsg;
-                        
+
                         // 手動單只會用到agvid，所以move都直接給out就好
                         carDoneWork = CarWorkCheck(_taskInfo.agvid, "out");
 
@@ -547,7 +550,7 @@ namespace PLC_ver1
                             car2DoneWork = CarWorkCheck(_taskInfo.agvidin, "in");
                         }
                         // 2025/10/16 Alan : agvidin還有car3的情況，但他不會做事，為了方便我們直接把car2DoneWork變成true來進吸盤
-                        else if(car1DoneWork && _taskInfo.agvidin == "car3")
+                        else if (car1DoneWork && _taskInfo.agvidin == "car3")
                         {
                             car2DoneWork = true;
                         }
@@ -1043,7 +1046,7 @@ namespace PLC_ver1
                     }
                 }
             }
-            
+
         }
 
         /// <summary>
@@ -1114,7 +1117,7 @@ namespace PLC_ver1
 
             // agvid是一車的時候
             if (carid == "car1" && move == "out")
-            {                
+            {
 
                 // 判斷車上是否有棧板
                 havePlate = client.ReadBoolean(carAddress.havePlate).Value;
@@ -1130,7 +1133,7 @@ namespace PLC_ver1
 
                 // 車是否抵達(想要的位置)
                 carArrive = _taskInfo.asrstype == "1" ? carArriveMid : carArriveBack;
-                               
+
                 //有的話
                 if (havePlate)
                 {
@@ -1151,7 +1154,7 @@ namespace PLC_ver1
                     client.Write(carAddress.bayAddress_Out, _taskInfo.bayno);    // 行
                     client.Write(carAddress.levelAddress_Out, _taskInfo.levelno);  // 層
                     client.Write("D930", int.Parse(_taskInfo.PLCthickness)); //板厚
-                    
+
                     Thread.Sleep(1000); //怕寫太快有問題，這邊sleep一下讓上面的資訊能確實進去
                     ConfirmActivate(carAddress.carActive); //確保啟動車一
                     log.WriteWCSLog(_taskInfo, conn, "啟動車"); // 啟動車後要寫log
@@ -1164,13 +1167,13 @@ namespace PLC_ver1
                 }
                 // 車有想要的棧板且沒有在動作(代表他在外面)，而且他沒有在上面被return True，代表他停錯位置了，要移動他到對的位置
                 else if (havePlate && sameLocation && !carActive && _taskInfo.asrstype == "1")
-                {                    
+                {
                     ConfirmActivate(carAddress.moveToMiddle);
                     return false;
                 }
                 // 車有想要的棧板且沒有在動作(代表他在外面)，而且他沒有在上面被return True，代表他停錯位置了，要移動他到對的位置
                 else if (havePlate && sameLocation && !carActive && _taskInfo.asrstype == "0")
-                {                   
+                {
                     ConfirmActivate(carAddress.moveToBack);
                     return false;
                 }
@@ -1218,7 +1221,7 @@ namespace PLC_ver1
                     client.Write(carAddress.aisleAddress_Out, _taskInfo.maisleno);  // 列
                     client.Write(carAddress.bayAddress_Out, _taskInfo.mbayno);    // 行
                     client.Write(carAddress.levelAddress_Out, _taskInfo.mlevelno);  // 層
-                    
+
                     Thread.Sleep(1000); //怕寫太快有問題，這邊sleep一下讓上面的資訊能確實進去
                     ConfirmActivate(carAddress.carActive); //確保啟動車二
                     log.WriteWCSLog(_taskInfo, conn, "啟動車"); // 啟動車後要寫log
@@ -1230,8 +1233,8 @@ namespace PLC_ver1
                     return true;
                 }
                 // 車有想要的棧板且沒有在動作(代表他在外面)，而且他沒有在上面被return True，代表他停錯位置了，要移動他到對的位置
-                else if(havePlate && sameLocation && !carActive && _taskInfo.asrstype == "1")
-                {                    
+                else if (havePlate && sameLocation && !carActive && _taskInfo.asrstype == "1")
+                {
                     ConfirmActivate(carAddress.moveToMiddle);
                     return false;
                 }
@@ -1285,7 +1288,7 @@ namespace PLC_ver1
                     client.Write(carAddress.aisleAddress_Out, _taskInfo.maisleno);  // 列
                     client.Write(carAddress.bayAddress_Out, _taskInfo.mbayno);    // 行
                     client.Write(carAddress.levelAddress_Out, _taskInfo.mlevelno);  // 層
-                    
+
                     Thread.Sleep(1000); //怕寫太快有問題，這邊sleep一下讓上面的資訊能確實進去
                     ConfirmActivate(carAddress.carActive); //確保啟動車一
                     log.WriteWCSLog(_taskInfo, conn, "啟動車"); // 啟動車後要寫log
@@ -1298,7 +1301,7 @@ namespace PLC_ver1
                 }
                 // 車有想要的棧板且沒有在動作(代表他在外面)，而且他沒有在上面被return True，代表他停錯位置了，要移動他到對的位置
                 else if (havePlate && sameLocation && !carActive && _taskInfo.asrstype == "1")
-                {                    
+                {
                     ConfirmActivate(carAddress.moveToMiddle);
                     return false;
                 }
@@ -1353,7 +1356,7 @@ namespace PLC_ver1
                     client.Write(carAddress.bayAddress_Out, _taskInfo.bayno);    // 行
                     client.Write(carAddress.levelAddress_Out, _taskInfo.levelno);  // 層
                     client.Write("D930", int.Parse(_taskInfo.PLCthickness)); //板厚
-                   
+
                     Thread.Sleep(1000); //怕寫太快有問題，這邊sleep一下讓上面的資訊能確實進去
                     ConfirmActivate(carAddress.carActive); //確保啟動車二
                     log.WriteWCSLog(_taskInfo, conn, "啟動車"); // 啟動車後要寫log
@@ -1366,13 +1369,13 @@ namespace PLC_ver1
                 }
                 // 車有想要的棧板且沒有在動作(代表他在外面)，而且他沒有在上面被return True，代表他停錯位置了，要移動他到對的位置
                 else if (havePlate && sameLocation && !carActive && _taskInfo.asrstype == "1")
-                {                    
+                {
                     ConfirmActivate(carAddress.moveToMiddle);
                     return false;
                 }
                 // 車有想要的棧板且沒有在動作(代表他在外面)，而且他沒有在上面被return True，代表他停錯位置了，要移動他到對的位置
                 else if (havePlate && sameLocation && !carActive && _taskInfo.asrstype == "0")
-                {                    
+                {
                     ConfirmActivate(carAddress.moveToBack);
                     return false;
                 }
@@ -1449,7 +1452,7 @@ namespace PLC_ver1
                             client.Write(carAddress.levelAddress_In_W, lastLevelno);
                         }
                     }
-                }            
+                }
                 else if (numberLegit || !havePlate) // 2025/12/22 Alan : 沒棧板時不用判斷合不合理
                 {
                     return true;
@@ -1499,7 +1502,7 @@ namespace PLC_ver1
                             client.Write(carAddress.levelAddress_In_W, lastLevelno);
                         }
                     }
-                }               
+                }
                 else if (numberLegit || !havePlate) // 2025/12/22 Alan : 沒棧板時不用判斷合不合理
                 {
                     return true;
@@ -1538,6 +1541,13 @@ namespace PLC_ver1
                     }
                 }
             }
+        }
+        // 2026/1/6 Alan : 在錯誤或是不該執行timer主邏輯時(會被return的狀況的function中)都把自訂的flag設成false
+        private void ResetCustomFlag()
+        {
+            suckerWorking = false;
+            taskRunningA = false;
+            taskRunningM = false;
         }
 
     }
