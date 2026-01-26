@@ -12,6 +12,7 @@ namespace PLC_ver1
         //publib宣告程式中常用的變數
         public static MitsubishiMcClient client;
         public TaskInfo _taskInfo = null;
+        public TaskInfo _taskInfo2 = null;
         public string plcIp;
         public int plcPort;
         public int loopInterval;
@@ -198,7 +199,8 @@ namespace PLC_ver1
                     else if (_taskInfo.agvid == "car1" && _taskInfo.agvidin == "car3" && !suckerWorking)
                     {
                         tbTestMsg.Text += $"啟動吸盤{suckerAddress.oneToThree}\r\n";
-                        ConfirmActivate(suckerAddress.oneToThree); 
+                        ConfirmActivate(suckerAddress.oneToThree);
+                        CallOtherAGV_Auto(); // 只有移到車三時可以讓一車二車平行運作
                         plcAction = 1; //PLC動作變為1(吸盤做動)
                         suckerWorking = true;
                     }
@@ -207,6 +209,7 @@ namespace PLC_ver1
                     {
                         tbTestMsg.Text += $"啟動吸盤{suckerAddress.twoToThree}\r\n";
                         ConfirmActivate(suckerAddress.twoToThree);
+                        CallOtherAGV_Auto(); // 只有移到車三時可以讓一車二車平行運作
                         plcAction = 1; //PLC動作變為1(吸盤做動)
                         suckerWorking = true;
                     }

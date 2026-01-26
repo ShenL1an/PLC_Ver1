@@ -279,7 +279,7 @@ namespace PLC_ver1
                     cmd.ExecuteNonQuery(); // 因為 SP 是處理型，不需要結果回傳
                 }
             }
-            MessageBox.Show("PLC讀取到異常!!!" + er_msg);
+            //MessageBox.Show("PLC讀取到異常!!!" + er_msg);
         }
 
         //沒有異常的前置處理(有錯誤要寫回沒錯誤的狀態)
@@ -458,7 +458,7 @@ namespace PLC_ver1
                         tbTestMsg.Text = testMsg;
 
                         // 手動單只會用到agvid，所以move都直接給out就好
-                        carDoneWork = CarWorkCheck(_taskInfo.agvid, "out");
+                        carDoneWork = CarWorkCheck(_taskInfo.agvid, "out", _taskInfo);
 
                         // CarWorkCheck回傳true的話，車上的棧板應該要是目標棧板且已經到達吸盤位置，只有PLCstart是Y的情況要跑吸盤(手動單理論上不可能進來這裡)
                         if (carDoneWork && _taskInfo.PLCstart == "Y")
@@ -473,7 +473,14 @@ namespace PLC_ver1
                         else if (carDoneWork && _taskInfo.PLCstart == "C")
                         {
                             testMsg += "此單為C，現場人員作業中\r\n";
-                            taskRunningM = false;
+                            // 2026/1/26 Alan : 實作平行運行的東東
+                            // 檢查是否需要平行運行
+                            bool parOpeFinish = CallOtherAGV(); 
+                            // 平行運行結束才可以把這個flag清除，不然只會執行一次沒辦法檢查
+                            if(parOpeFinish)
+                            {
+                                taskRunningM = false;
+                            }                           
                             tbTestMsg.Text = testMsg;
                         }
                         else
@@ -489,7 +496,7 @@ namespace PLC_ver1
                         tbTestMsg.Text = testMsg;
 
                         // 手動單只會用到agvid，所以move都直接給out就好
-                        carDoneWork = CarWorkCheck(_taskInfo.agvid, "out");
+                        carDoneWork = CarWorkCheck(_taskInfo.agvid, "out", _taskInfo);
 
                         // CarWorkCheck回傳true的話，車上的棧板應該要是目標棧板且已經到達吸盤位置，只有PLCstart是Y的情況要跑吸盤(理論上手動單不可能進這裡)
                         if (carDoneWork && _taskInfo.PLCstart == "Y")
@@ -504,8 +511,15 @@ namespace PLC_ver1
                         else if (carDoneWork && _taskInfo.PLCstart == "C")
                         {
                             testMsg += "此單為C，現場人員作業中\r\n";
-                            tbTestMsg.Text = testMsg;
-                            taskRunningM = false;
+                            // 2026/1/26 Alan : 實作平行運行的東東
+                            // 檢查是否需要平行運行
+                            bool parOpeFinish = CallOtherAGV();
+                            // 平行運行結束才可以把這個flag清除，不然只會執行一次沒辦法檢查
+                            if (parOpeFinish)
+                            {
+                                taskRunningM = false;
+                            }
+                            tbTestMsg.Text = testMsg;                            
                         }
                         else
                         {
@@ -542,12 +556,12 @@ namespace PLC_ver1
                     if (_taskInfo.agvid == "car1")
                     {
                         // 檢查車一作業(agvid)
-                        car1DoneWork = CarWorkCheck(_taskInfo.agvid, "out");
+                        car1DoneWork = CarWorkCheck(_taskInfo.agvid, "out", _taskInfo);
 
                         // 既然agvid已經是car1了，那agvidin一定是另一台，注意，只有當一台車確定結束作業下一台車才可以啟動
                         if (car1DoneWork && _taskInfo.agvidin == "car2")
                         {
-                            car2DoneWork = CarWorkCheck(_taskInfo.agvidin, "in");
+                            car2DoneWork = CarWorkCheck(_taskInfo.agvidin, "in", _taskInfo);
                         }
                         // 2025/10/16 Alan : agvidin還有car3的情況，但他不會做事，為了方便我們直接把car2DoneWork變成true來進吸盤
                         else if (car1DoneWork && _taskInfo.agvidin == "car3")
@@ -578,12 +592,12 @@ namespace PLC_ver1
                     else if (_taskInfo.agvid == "car2")
                     {
                         // 檢查車二作業(agvid)
-                        car2DoneWork = CarWorkCheck(_taskInfo.agvid, "out");
+                        car2DoneWork = CarWorkCheck(_taskInfo.agvid, "out", _taskInfo);
 
                         // 既然agvid已經是car2了，那agvidin一定是另一台，注意，只有當一台車確定結束作業下一台車才可以啟動
                         if (car2DoneWork && _taskInfo.agvidin == "car1")
                         {
-                            car1DoneWork = CarWorkCheck(_taskInfo.agvidin, "in");
+                            car1DoneWork = CarWorkCheck(_taskInfo.agvidin, "in", _taskInfo);
                         }
                         // 2025/10/16 Alan : agvidin還有car3的情況，但他不會做事，為了方便我們直接把car1DoneWork變成true來進吸盤
                         else if (car2DoneWork && _taskInfo.agvidin == "car3")
@@ -792,6 +806,7 @@ namespace PLC_ver1
 
                     string nextAsrsType = "";
                     string nextWcstono = "";
+                    string nextPLCstart = "";
                     int nextWcstosno = 0;
 
                     using (SqlCommand cmd = new SqlCommand(selectNextTaskSql, conn))
@@ -802,6 +817,7 @@ namespace PLC_ver1
                             {
                                 nextAsrsType = reader["asrstype"].ToString();
                                 nextWcstono = reader["wcstono"].ToString();
+                                nextPLCstart = reader["PLCstart"].ToString();
                                 nextWcstosno = Convert.ToInt32(reader["wcstosno"]);
                             }
                         }
@@ -813,6 +829,22 @@ namespace PLC_ver1
                         string updateNextStartSql = @"
                                     UPDATE WCS_Task
                                     SET PLCstart = 'Y'
+                                    WHERE wcstono = @wcstono AND wcstosno = @wcstosno";
+
+                        using (SqlCommand updateCmd = new SqlCommand(updateNextStartSql, conn))
+                        {
+                            updateCmd.Parameters.AddWithValue("@wcstono", nextWcstono);
+                            updateCmd.Parameters.AddWithValue("@wcstosno", nextWcstosno);
+                            updateCmd.ExecuteNonQuery();
+                        }
+                    }
+                    // 下一筆是手動單且是C2的時候(代表他在吸盤那邊被平行處理把下一筆PLCstart變成C2了)
+                    else if(nextAsrsType == "0" && nextPLCstart == "C2")
+                    {
+                        // 更新該筆 PLCstart = 'C'
+                        string updateNextStartSql = @"
+                                    UPDATE WCS_Task
+                                    SET PLCstart = 'C'
                                     WHERE wcstono = @wcstono AND wcstosno = @wcstosno";
 
                         using (SqlCommand updateCmd = new SqlCommand(updateNextStartSql, conn))
@@ -1055,7 +1087,7 @@ namespace PLC_ver1
         /// <param name="carid">要檢查的ID</param>
         /// <param name="move">如果carid傳入的是agvid請填out，agvidin請填in</param>
         /// <returns>當車取到指定棧板且到達吸盤位置時回傳true</returns>
-        private bool CarWorkCheck(string carid, string move)
+        private bool CarWorkCheck(string carid, string move, TaskInfo _taskInfo)
         {
             //判斷車上的棧板是否為目標要的
             bool SameLocation = false;
@@ -1094,12 +1126,12 @@ namespace PLC_ver1
             int lastLevelno = 0;
 
             //板材要傳的信息要先看PLCstart // 2025/10/9 Alan : 太多地方要用板材，不管怎樣檢查車完成作業時都再啟用 
-            if (_taskInfo.PLCstart == "C")
+            if (_taskInfo.PLCstart.StartsWith("C"))
             {
                 client.Write("M1556", false);
                 client.Write("M1557", false);
             }
-            else if (_taskInfo.PLCstart == "Y")
+            else if (_taskInfo.PLCstart.StartsWith("Y"))
             {
                 string plateToUse = move == "in" ? _taskInfo.mPLCPlate : _taskInfo.PLCPlate;
                 //根據Plate來寫入要啟用哪個板材
@@ -1390,7 +1422,7 @@ namespace PLC_ver1
         }
 
         /// <summary>
-        /// 幫勝泰判斷存入值合不合理
+        /// 幫勝泰判斷存入值合不合理，不合理時會改寫
         /// </summary>
         /// <param name="agvid">根據當單是手動單還是自動單手動傳入car1或car2</param>
         /// <returns>只有當存入數字合理而且M4008是false時才會回傳true</returns>
@@ -1548,6 +1580,193 @@ namespace PLC_ver1
             suckerWorking = false;
             taskRunningA = false;
             taskRunningM = false;
+        }
+        /// <summary>
+        /// 判斷是否有需要平行運作的資料，有的話會下令工作
+        /// </summary>
+        /// <returns>沒需要平行運作回傳true，有的話車完成前都是回傳false</returns>
+        private bool CallOtherAGV()
+        {
+            string checkSql = @"
+                SELECT TOP 1 *
+                FROM WCS_Task
+                where compid = @compid AND siteid = @siteid AND PLCstart = 'C2'";
+            using (SqlCommand cmd = new SqlCommand(checkSql, conn))
+            {
+                // 加入參數
+                cmd.Parameters.AddWithValue("@compid", compid);
+                cmd.Parameters.AddWithValue("@siteid", siteid);
+
+                using (SqlDataReader reader = cmd.ExecuteReader())
+                {
+                    if (reader.Read())
+                    {
+                        _taskInfo2 = new TaskInfo
+                        {
+                            compid = reader["compid"]?.ToString() ?? "",
+                            siteid = reader["siteid"]?.ToString() ?? "",
+                            wcstono = reader["wcstono"]?.ToString() ?? "",
+                            wcstosno = Convert.ToInt32(reader["wcstosno"]),
+                            materid = reader["materid"]?.ToString() ?? "",
+                            aisleno = Convert.ToInt32(reader["aisleno"]),
+                            bayno = Convert.ToInt32(reader["bayno"]),
+                            levelno = Convert.ToInt32(reader["levelno"]),
+                            qty = Convert.ToDecimal(reader["qty"]),
+                            alrqty = Convert.ToDecimal(reader["alrqty"]),
+                            agvid = reader["agvid"]?.ToString() ?? "",
+                            movetype = Convert.ToInt32(reader["movetype"]),
+                            asrstype = reader["asrstype"]?.ToString() ?? "",
+                            PLCstart = reader["PLCstart"]?.ToString() ?? "",
+                            PLCPlate = reader["PLCPlate"]?.ToString() ?? "",
+                            PLCthickness = Math.Round(Convert.ToDecimal(reader["PLCthickness"]) * 10,
+                                                  MidpointRounding.AwayFromZero).ToString(),
+                            createdate = reader["createdate"] != DBNull.Value
+                            ? (DateTime?)reader["createdate"]
+                            : null,
+                            agvidin = reader["agvidin"]?.ToString() ?? "",
+                            maisleno = Convert.ToInt32(reader["maisleno"]),
+                            mbayno = Convert.ToInt32(reader["mbayno"]),
+                            mlevelno = Convert.ToInt32(reader["mlevelno"]),
+                            mPLCPlate = reader["mPLCPlate"]?.ToString() ?? ""
+                        };
+                        // 有讀到資料的話要更新狀態
+                        UpdateOrderStatus(compid, siteid, _taskInfo2.wcstono, _taskInfo2.wcstosno);
+                    }
+                    else
+                    {
+                        return true; // 沒有讀到資料 = 不需要平行運行 = 平行運行已完成
+                    }
+                }                
+            }
+            if (_taskInfo2 != null)
+            {
+                bool numberLegit = CheckNumberLegit(_taskInfo2.agvid);
+                if (!numberLegit)
+                {
+                    return false;
+                }
+                bool carDoneWork = CarWorkCheck(_taskInfo2.agvid, "out", _taskInfo2);
+                if (!carDoneWork)
+                {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        /// <summary>
+        /// 自動單的平行運作，會先判斷有沒有需要平行運作(理論上只能用在1 -> 3 跟 2 -> 3)
+        /// </summary>
+        private void CallOtherAGV_Auto()
+        {
+            string checkSql = @"
+                SELECT TOP 1 *
+                FROM WCS_Task
+                where compid = @compid AND siteid = @siteid AND PLCstart = 'C2 AND wcstono != @wcstono AND wcstosno != @wcstosno '
+                order by allseq";
+            using (SqlCommand cmd = new SqlCommand(checkSql, conn))
+            {
+                // 加入參數
+                cmd.Parameters.AddWithValue("@compid", compid);
+                cmd.Parameters.AddWithValue("@siteid", siteid);
+                cmd.Parameters.AddWithValue("@wcstono", _taskInfo.wcstono);
+                cmd.Parameters.AddWithValue("@wcstosno", _taskInfo.wcstosno);
+
+                // 讀資料
+                using (SqlDataReader reader = cmd.ExecuteReader())
+                {
+                    if (reader.Read())
+                    {
+                        _taskInfo2 = new TaskInfo
+                        {
+                            compid = reader["compid"]?.ToString() ?? "",
+                            siteid = reader["siteid"]?.ToString() ?? "",
+                            wcstono = reader["wcstono"]?.ToString() ?? "",
+                            wcstosno = Convert.ToInt32(reader["wcstosno"]),
+                            materid = reader["materid"]?.ToString() ?? "",
+                            aisleno = Convert.ToInt32(reader["aisleno"]),
+                            bayno = Convert.ToInt32(reader["bayno"]),
+                            levelno = Convert.ToInt32(reader["levelno"]),
+                            qty = Convert.ToDecimal(reader["qty"]),
+                            alrqty = Convert.ToDecimal(reader["alrqty"]),
+                            agvid = reader["agvid"]?.ToString() ?? "",
+                            movetype = Convert.ToInt32(reader["movetype"]),
+                            asrstype = reader["asrstype"]?.ToString() ?? "",
+                            PLCstart = reader["PLCstart"]?.ToString() ?? "",
+                            PLCPlate = reader["PLCPlate"]?.ToString() ?? "",
+                            PLCthickness = Math.Round(Convert.ToDecimal(reader["PLCthickness"]) * 10,
+                                                  MidpointRounding.AwayFromZero).ToString(),
+                            createdate = reader["createdate"] != DBNull.Value
+                            ? (DateTime?)reader["createdate"]
+                            : null,
+                            agvidin = reader["agvidin"]?.ToString() ?? "",
+                            maisleno = Convert.ToInt32(reader["maisleno"]),
+                            mbayno = Convert.ToInt32(reader["mbayno"]),
+                            mlevelno = Convert.ToInt32(reader["mlevelno"]),
+                            mPLCPlate = reader["mPLCPlate"]?.ToString() ?? ""
+                        };
+                        // 有讀到資料的話要更新狀態
+                        UpdateOrderStatus(compid, siteid, _taskInfo2.wcstono, _taskInfo2.wcstosno);
+                    }
+                    else
+                    {
+                        return; // 沒有讀到資料 = 不需要平行運行
+                    }
+                }                
+            }
+            // 自動單要平行分兩種，一種就是同一個調撥單的下一個項目，一個是不同工單
+            // 若是下一筆還是同個調撥單號的話
+            if (_taskInfo2 != null && _taskInfo2.wcstono == _taskInfo.wcstono)
+            {
+                _taskInfo2.agvid = _taskInfo.agvid == "car1" ? "car2" : "car1"; // 要把車變成相反邊
+                bool numberLegit = CheckNumberLegit(_taskInfo2.agvid);
+                if (!numberLegit)
+                {
+                    return;
+                }
+                bool carDoneWork = CarWorkCheck(_taskInfo2.agvid, "out", _taskInfo2);
+                if (!carDoneWork)
+                {
+                    return;
+                }
+            }
+            // 不同調撥單的情況
+            else if (_taskInfo2 != null && _taskInfo2.wcstono != _taskInfo.wcstono)
+            {
+                // 就要先看下一個調撥單的出庫車指定是不是相反邊
+                // 兩台車用一樣的 -> 不作業
+                if (_taskInfo2.agvid == _taskInfo.agvid)
+                {
+                    return;
+                }
+                string nextPLCstart = _taskInfo2.asrstype == "0" ? "C2" : "Y2";
+                // 更新 WCS_Task，主要更新PLCstart(可觀望有無必要)
+                string updateNextStartSql = @"
+                                    UPDATE WCS_Task
+                                    SET PLCstart = @nextPLCstart
+                                    WHERE compid = @compid AND siteid = @siteid AND wcstono = @wcstono AND wcstosno = @wcstosno";
+
+                using (SqlCommand updateCmd = new SqlCommand(updateNextStartSql, conn))
+                {
+                    updateCmd.Parameters.AddWithValue("@nextPLCstart", nextPLCstart);
+                    updateCmd.Parameters.AddWithValue("@compid", compid);
+                    updateCmd.Parameters.AddWithValue("@siteid", siteid);
+                    updateCmd.Parameters.AddWithValue("@wcstono", _taskInfo2.wcstono);
+                    updateCmd.Parameters.AddWithValue("@wcstosno", _taskInfo2.wcstosno);
+                    updateCmd.ExecuteNonQuery();
+                }
+                // 開始跑車運作的流程
+                bool numberLegit = CheckNumberLegit(_taskInfo2.agvid);
+                if (!numberLegit)
+                {
+                    return;
+                }
+                bool carDoneWork = CarWorkCheck(_taskInfo2.agvid, "out", _taskInfo2);
+                if (!carDoneWork)
+                {
+                    return;
+                }
+            }
         }
 
     }
