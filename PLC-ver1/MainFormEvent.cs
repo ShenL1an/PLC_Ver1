@@ -14,77 +14,7 @@ using static System.Windows.Forms.VisualStyles.VisualStyleElement.Rebar;
 namespace PLC_ver1
 {
     public partial class MainForm
-    {
-        //檢查欄位是否填寫完整
-        bool AllPropsNotEmpty(object obj)
-        {
-            return obj.GetType()
-                .GetProperties()
-                .Select(p => p.GetValue(obj)?.ToString()) //?是安全呼叫，如果getValue是null的話就不會ToString
-                .All(val => !string.IsNullOrWhiteSpace(val)); //只要有任何一個屬性是null或空白就是false
-        }
-
-        //拿RadioButton選取到的值
-        string GetCheckedRadioButton(GroupBox groupBox)
-        {
-            foreach (Control control in groupBox.Controls)
-            {
-                if (control is RadioButton radio && radio.Checked)
-                {
-                    return radio.Name; // 找到被選取的 RadioButton
-                }
-            }
-            return "0"; // 沒有選取任何 RadioButton
-        }
-
-        //重設元件
-        private void Reset()
-        {
-            client.Write("M1556", false); //板材也都先false，等使用者在送
-            client.Write("M1557", false); //板材也都先false，等使用者在送
-        }
-
-        //重設群組內元件
-        private void ResetGroupControls(GroupBox group)
-        {
-            foreach (Control ctrl in group.Controls)
-            {
-                if (ctrl is TextBox textBox)
-                {
-                    textBox.Text = string.Empty;
-                }
-                else if (ctrl is ComboBox comboBox)
-                {
-                    comboBox.SelectedIndex = -1;
-                }
-                else if (ctrl is CheckBox checkBox)
-                {
-                    checkBox.Checked = false;
-                }
-                else if (ctrl is RadioButton radioButton)
-                {
-                    radioButton.Checked = false;
-                }
-                else if (ctrl is Label label)
-                {
-                    label.BackColor = default;
-                }
-                else if (ctrl is NumericUpDown numericUpDown)
-                {
-                    numericUpDown.Value = numericUpDown.Minimum;
-                }
-                else if (ctrl is DateTimePicker dateTimePicker)
-                {
-                    dateTimePicker.Value = DateTime.Now;
-                }
-                // 如果有巢狀群組，遞迴處理
-                else if (ctrl is GroupBox nestedGroup)
-                {
-                    ResetGroupControls(nestedGroup);
-                }
-            }
-        }
-
+    {                                
         //所有PLC的狀態
         private void getAllPLCData()
         {
@@ -145,17 +75,7 @@ namespace PLC_ver1
 
             tbShow.Text = result.ToString();
         }
-
-        //關閉時把PC使用中欄位改為false
-        protected override void OnFormClosing(FormClosingEventArgs e)
-        {
-            // 通知 PLC：不再使用中
-            client.Write("M4000", false);
-
-            // 呼叫基底類別邏輯（必要）
-            base.OnFormClosing(e);
-        }
-
+       
         // 現場人員操作中時的處理
         private void HandleOnSiteActioning()
         {
@@ -285,7 +205,6 @@ namespace PLC_ver1
         //沒有異常的前置處理(有錯誤要寫回沒錯誤的狀態)
         private void HandlePlcNormal_Start()
         {
-
             // 檢查目前是否為異常狀態
             string checkSql = "SELECT plcstatue FROM WCS_PLC_Status WHERE plcstatue = 'E'";
             using (SqlCommand checkCmd = new SqlCommand(checkSql, conn))
@@ -333,7 +252,7 @@ namespace PLC_ver1
         public bool taskRunningM = false;
         public bool taskRunningA = false;
         public int count = 0;
-        //沒有異常時的處理
+        //沒有異常時的處理(主要流程)
         private void HandlePlcNormal()
         {
             #region --- 看是否緊急停止 ---
@@ -647,262 +566,7 @@ namespace PLC_ver1
             #endregion
 
         }
-
-        private void UpdateOrderStatus(string compid, string siteid, string wcsmno, int wcsmsno)
-        {
-            // 更新 WCS_Task
-            string updateTaskSql = @"
-                UPDATE WCS_Task
-                SET dstatus = '2',
-                    starttime = ISNULL(starttime, GETDATE())
-                WHERE wcstono = @wcsmno and compid = @compid and siteid = @siteid";
-
-            using (SqlCommand cmd = new SqlCommand(updateTaskSql, conn))
-            {
-                cmd.Parameters.AddWithValue("@wcsmno", wcsmno);
-                cmd.Parameters.AddWithValue("@compid", compid);
-                cmd.Parameters.AddWithValue("@siteid", siteid);
-                cmd.ExecuteNonQuery();
-            }
-
-            // 更新 WCS_TransOrder_d
-            string updateDetailSql = @"
-                UPDATE WCS_TransOrder_d
-                SET dstatus = '2',
-                    starttime = ISNULL(starttime, GETDATE())
-                WHERE wcsmno = @wcstono AND wcssno = @wcstosno and compid = @compid and siteid = @siteid";
-
-            using (SqlCommand cmd = new SqlCommand(updateDetailSql, conn))
-            {
-                cmd.Parameters.AddWithValue("@wcstono", wcsmno);
-                cmd.Parameters.AddWithValue("@wcstosno", wcsmsno);
-                cmd.Parameters.AddWithValue("@compid", compid);
-                cmd.Parameters.AddWithValue("@siteid", siteid);
-                cmd.ExecuteNonQuery();
-            }
-
-            // 呼叫 FNWcs_WcsMStatus
-            using (SqlCommand cmd = new SqlCommand("FNWcs_WcsMStatus", conn))
-            {
-                cmd.CommandType = CommandType.StoredProcedure;
-                cmd.Parameters.AddWithValue("@compid", compid);
-                cmd.Parameters.AddWithValue("@siteid", siteid);
-                cmd.Parameters.AddWithValue("@wcsmno", wcsmno);
-                cmd.ExecuteNonQuery();
-            }
-        }
-
-        private void UpdateOrderAlrqty(decimal qty, decimal alrqty, string wcstono, int wcstosno, int movetype)
-        {
-            #region --- 數量尚未達成的情況 ---
-            //數量尚未達成的情況
-            if (alrqty != qty)
-            {
-                //更新Task檔
-                string updateTaskSql = @"
-                UPDATE WCS_Task
-                SET alrqty = @alrqty
-                WHERE compid = @compid AND siteid = @siteid AND wcstono = @wcstono AND wcstosno = @wcstosno";
-
-                using (SqlCommand cmd = new SqlCommand(updateTaskSql, conn))
-                {
-                    //加入輸入參數
-                    cmd.Parameters.AddWithValue("@compid", compid);
-                    cmd.Parameters.AddWithValue("@siteid", siteid);
-                    cmd.Parameters.AddWithValue("@wcstono", wcstono);
-                    cmd.Parameters.AddWithValue("@wcstosno", wcstosno);
-                    cmd.Parameters.AddWithValue("@alrqty", alrqty);
-                    cmd.ExecuteNonQuery();
-                }
-
-                //更新WCS_TransOrder_d
-                string updateDetailSql = @"
-                UPDATE WCS_TransOrder_d
-                SET alrqty = @alrqty
-                WHERE compid = @compid AND siteid = @siteid AND wcsmno = @wcstono AND wcssno = @wcstosno";
-
-                using (SqlCommand cmd = new SqlCommand(updateDetailSql, conn))
-                {
-                    //加入輸入參數
-                    cmd.Parameters.AddWithValue("@compid", compid);
-                    cmd.Parameters.AddWithValue("@siteid", siteid);
-                    cmd.Parameters.AddWithValue("@wcstono", wcstono);
-                    cmd.Parameters.AddWithValue("@wcstosno", wcstosno);
-                    cmd.Parameters.AddWithValue("@alrqty", alrqty);
-                    cmd.ExecuteNonQuery();
-                }
-            }
-            #endregion
-
-            #region --- 數量達成的情況 ---
-            //數量達成的情況
-            else if (alrqty == qty)
-            {
-                //刪除 WCS_Task
-                string deleteTaskSql = @"
-                    DELETE FROM WCS_Task
-                    WHERE compid = @compid AND siteid = @siteid AND wcstono = @wcstono AND wcstosno = @wcstosno";
-
-                using (SqlCommand cmd = new SqlCommand(deleteTaskSql, conn))
-                {
-                    //加入輸入參數
-                    cmd.Parameters.AddWithValue("@compid", compid);
-                    cmd.Parameters.AddWithValue("@siteid", siteid);
-                    cmd.Parameters.AddWithValue("@wcstono", wcstono);
-                    cmd.Parameters.AddWithValue("@wcstosno", wcstosno);
-                    cmd.ExecuteNonQuery();
-                }
-
-                //更新 WCS_TransOrder_d 狀態與結束時間
-                string finishDetailSql = @"
-                    UPDATE WCS_TransOrder_d
-                    SET dstatus = '3',
-                        endtime = GETDATE(),
-                        alrqty = @alrqty
-                    WHERE compid = @compid AND siteid = @siteid AND wcsmno = @wcstono AND wcssno = @wcstosno";
-
-                using (SqlCommand cmd = new SqlCommand(finishDetailSql, conn))
-                {
-                    //加入輸入參數
-                    cmd.Parameters.AddWithValue("@compid", compid);
-                    cmd.Parameters.AddWithValue("@siteid", siteid);
-                    cmd.Parameters.AddWithValue("@wcstono", wcstono);
-                    cmd.Parameters.AddWithValue("@wcstosno", wcstosno);
-                    cmd.Parameters.AddWithValue("@alrqty", alrqty);
-                    cmd.ExecuteNonQuery();
-                }
-
-                //呼叫SP更新頭檔
-                using (SqlCommand cmd = new SqlCommand("FNWcs_WcsMStatus", conn))
-                {
-                    cmd.CommandType = CommandType.StoredProcedure;
-                    cmd.Parameters.AddWithValue("@compid", compid);
-                    cmd.Parameters.AddWithValue("@siteid", siteid);
-                    cmd.Parameters.AddWithValue("@wcsmno", wcstono);
-                    cmd.ExecuteNonQuery();
-                }
-                //是自動單的話要額外做一些動作
-                if (_taskInfo.asrstype == "1")
-                {
-                    //更新目前同單號的 alrtotalqty + 1
-                    string updateCurrentQtySql = @"
-                    UPDATE WCS_Task
-                    SET alrtotalqty = ISNULL(alrtotalqty, 0) + 1
-                    WHERE compid = @compid AND siteid = @siteid AND wcstono = @wcstono";
-
-                    using (SqlCommand cmd = new SqlCommand(updateCurrentQtySql, conn))
-                    {
-                        cmd.Parameters.AddWithValue("@compid", compid);
-                        cmd.Parameters.AddWithValue("@siteid", siteid);
-                        cmd.Parameters.AddWithValue("@wcstono", wcstono);
-                        cmd.ExecuteNonQuery();
-                    }
-
-                    //取得下一筆 Task（照 allseq 最早）
-                    string selectNextTaskSql = @"
-                    SELECT TOP 1 *
-                    FROM WCS_Task
-                    ORDER BY allseq";
-
-                    string nextAsrsType = "";
-                    string nextWcstono = "";
-                    string nextPLCstart = "";
-                    int nextWcstosno = 0;
-
-                    using (SqlCommand cmd = new SqlCommand(selectNextTaskSql, conn))
-                    {
-                        using (SqlDataReader reader = cmd.ExecuteReader())
-                        {
-                            if (reader.Read())
-                            {
-                                nextAsrsType = reader["asrstype"].ToString();
-                                nextWcstono = reader["wcstono"].ToString();
-                                nextPLCstart = reader["PLCstart"].ToString();
-                                nextWcstosno = Convert.ToInt32(reader["wcstosno"]);
-                            }
-                        }
-                    }
-                    // 判斷是否是自動單
-                    if (nextAsrsType == "1")
-                    {
-                        // 更新該筆 PLCstart = 'Y'
-                        string updateNextStartSql = @"
-                                    UPDATE WCS_Task
-                                    SET PLCstart = 'Y'
-                                    WHERE wcstono = @wcstono AND wcstosno = @wcstosno";
-
-                        using (SqlCommand updateCmd = new SqlCommand(updateNextStartSql, conn))
-                        {
-                            updateCmd.Parameters.AddWithValue("@wcstono", nextWcstono);
-                            updateCmd.Parameters.AddWithValue("@wcstosno", nextWcstosno);
-                            updateCmd.ExecuteNonQuery();
-                        }
-                    }
-                    // 下一筆是手動單且是C2的時候(代表他在吸盤那邊被平行處理把下一筆PLCstart變成C2了)
-                    else if(nextAsrsType == "0" && nextPLCstart == "C2")
-                    {
-                        // 更新該筆 PLCstart = 'C'
-                        string updateNextStartSql = @"
-                                    UPDATE WCS_Task
-                                    SET PLCstart = 'C'
-                                    WHERE wcstono = @wcstono AND wcstosno = @wcstosno";
-
-                        using (SqlCommand updateCmd = new SqlCommand(updateNextStartSql, conn))
-                        {
-                            updateCmd.Parameters.AddWithValue("@wcstono", nextWcstono);
-                            updateCmd.Parameters.AddWithValue("@wcstosno", nextWcstosno);
-                            updateCmd.ExecuteNonQuery();
-                        }
-                    }
-
-                }
-            }
-            #endregion
-
-            #region --- 呼叫sp處理庫存 ---
-            //只要有完成就要call處理庫存的sp
-            using (SqlCommand cmd = new SqlCommand("FNInv_Handle_WCS_TransOrder_d", conn))
-            {
-                cmd.CommandType = CommandType.StoredProcedure;
-
-                string billID = movetype == 1 ? "W1" : "W2";
-
-                //加入輸入參數
-                cmd.Parameters.AddWithValue("@compid", compid);
-                cmd.Parameters.AddWithValue("@siteid", siteid);
-                cmd.Parameters.AddWithValue("@billid", billID);
-                cmd.Parameters.AddWithValue("@sourceid", wcstono);
-                cmd.Parameters.AddWithValue("@sno", wcstosno);
-                cmd.Parameters.AddWithValue("@dkey", wcstosno.ToString());
-                cmd.Parameters.AddWithValue("@date", _taskInfo.createdate.Value.ToString("yyyyMMdd")); // 例如：20250630
-                cmd.Parameters.AddWithValue("@flag", "Update"); // 或 "Del"
-
-                //輸出參數
-                var resultParam = new SqlParameter("@result", SqlDbType.Bit)
-                {
-                    Direction = ParameterDirection.Output
-                };
-                cmd.Parameters.Add(resultParam);
-
-                var msgParam = new SqlParameter("@msg", SqlDbType.NVarChar, 1000)
-                {
-                    Direction = ParameterDirection.Output
-                };
-                cmd.Parameters.Add(msgParam);
-
-                // 執行
-                cmd.ExecuteNonQuery();
-
-                // 拿回 OUTPUT 值
-                bool result = (bool)resultParam.Value;
-                string msg = msgParam.Value.ToString();
-                if (!result)
-                {
-                    MessageBox.Show("錯誤訊息為: " + msg);
-                }
-            }
-            #endregion
-        }
+              
         /// <summary>
         /// 確保指定的序號欄位被啟動，並在知道啟動後再手動關掉
         /// </summary>
@@ -1547,33 +1211,7 @@ namespace PLC_ver1
             }
             return false;
         }
-
-        private bool CheckUIStop()
-        {
-            string checkSql = @"
-                SELECT TOP 1 *
-                FROM WCS_PLC_Status
-                where compid = @compid AND siteid = @siteid AND webstatus = 'P'";
-            using (SqlCommand cmd = new SqlCommand(checkSql, conn))
-            {
-                // 加入參數
-                cmd.Parameters.AddWithValue("@compid", compid);
-                cmd.Parameters.AddWithValue("@siteid", siteid);
-
-                using (SqlDataReader reader = cmd.ExecuteReader())
-                {
-                    if (reader.Read())
-                    {
-                        client.Write("M4000", false);
-                        return true;
-                    }
-                    else
-                    {
-                        return false;
-                    }
-                }
-            }
-        }
+        
         // 2026/1/6 Alan : 在錯誤或是不該執行timer主邏輯時(會被return的狀況的function中)都把自訂的flag設成false
         private void ResetCustomFlag()
         {
@@ -1657,6 +1295,7 @@ namespace PLC_ver1
         /// <summary>
         /// 自動單的平行運作，會先判斷有沒有需要平行運作(理論上只能用在1 -> 3 跟 2 -> 3)
         /// </summary>
+        /// <returns>沒讀到資料跟車完成工作是true，其餘皆為false</returns>
         private bool CallOtherAGV_Auto()
         {
             string checkSql = @"
@@ -1786,38 +1425,6 @@ namespace PLC_ver1
             }
             tbPar.Text += "啥都沒做就return";
             return false;
-        }
-        /// <summary>
-        /// 更新WCS_Task的agvid欄位，for自動單平行運作
-        /// </summary>
-        /// <param name="compid">公司ID</param>
-        /// <param name="siteid">廠別ID</param>
-        /// <param name="wcstono">調撥單號</param>
-        /// <param name="wcstosno">調撥序號</param>
-        /// <param name="agvid">車號</param>
-        void UpdateAgvId(string compid, string siteid, string wcstono, int wcstosno, string agvid)
-        {
-            string sql = @"
-                UPDATE WCS_Task
-                SET agvid = @agvid,
-                    PLCstart = @PLCstart
-                WHERE compid = @compid
-                  AND siteid = @siteid
-                  AND wcstono = @wcstono
-                  AND wcstosno = @wcstosno";
-
-            using (SqlCommand cmd = new SqlCommand(sql, conn))
-            {
-                cmd.Parameters.AddWithValue("@agvid", agvid);
-                cmd.Parameters.AddWithValue("@PLCstart", "Y2");
-                cmd.Parameters.AddWithValue("@compid", compid);
-                cmd.Parameters.AddWithValue("@siteid", siteid);
-                cmd.Parameters.AddWithValue("@wcstono", wcstono);
-                cmd.Parameters.AddWithValue("@wcstosno", wcstosno);
-
-                cmd.ExecuteNonQuery();
-            }
-        }
-
+        }        
     }
 }
