@@ -40,6 +40,7 @@
             btn_PLCRead = new Button();
             tbCount = new TextBox();
             errorTimer = new System.Windows.Forms.Timer(components);
+            tbPar = new TextBox();
             SuspendLayout();
             // 
             // label15
@@ -127,11 +128,21 @@
             // 
             errorTimer.Interval = 3000;
             // 
+            // tbPar
+            // 
+            tbPar.Location = new Point(264, 24);
+            tbPar.Multiline = true;
+            tbPar.Name = "tbPar";
+            tbPar.ReadOnly = true;
+            tbPar.Size = new Size(149, 399);
+            tbPar.TabIndex = 43;
+            // 
             // MainForm
             // 
             AutoScaleDimensions = new SizeF(7F, 15F);
             AutoScaleMode = AutoScaleMode.Font;
             ClientSize = new Size(932, 492);
+            Controls.Add(tbPar);
             Controls.Add(tbCount);
             Controls.Add(btn_PLCRead);
             Controls.Add(button3);
@@ -159,5 +170,6 @@
         private Button btn_PLCRead;
         private TextBox tbCount;
         private System.Windows.Forms.Timer errorTimer;
+        private TextBox tbPar;
     }
 }

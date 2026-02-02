@@ -114,6 +114,7 @@ namespace PLC_ver1
             bool suckerReady = client.ReadBoolean(suckerAddress.suckerReady).Value;
             bool onSiteActioning = client.ReadBoolean("M4013").Value; // 看是否現場人員操作中
             bool isStop = CheckUIStop(); // 2025/12/26 Alan : 多判斷一個是不是緊急停止，因為現場有按了之後該次片數會算的錯誤，我猜是因為剛好tick跑到這裡然後沒有應對
+            bool parCheck = false; // 是否平行檢查旗標
             if (error)
             {
                 var errors = PlcErrorMessages.ReadAllError();
@@ -200,7 +201,7 @@ namespace PLC_ver1
                     {
                         tbTestMsg.Text += $"啟動吸盤{suckerAddress.oneToThree}\r\n";
                         ConfirmActivate(suckerAddress.oneToThree);
-                        CallOtherAGV_Auto(); // 只有移到車三時可以讓一車二車平行運作
+                        parCheck = true;                     
                         plcAction = 1; //PLC動作變為1(吸盤做動)
                         suckerWorking = true;
                     }
@@ -209,9 +210,17 @@ namespace PLC_ver1
                     {
                         tbTestMsg.Text += $"啟動吸盤{suckerAddress.twoToThree}\r\n";
                         ConfirmActivate(suckerAddress.twoToThree);
-                        CallOtherAGV_Auto(); // 只有移到車三時可以讓一車二車平行運作
+                        parCheck = true;
                         plcAction = 1; //PLC動作變為1(吸盤做動)
                         suckerWorking = true;
+                    }
+                    // 只有移到車三時可以讓一車二車平行運作
+                    if (parCheck)
+                    {
+                        if(CallOtherAGV_Auto())
+                        {
+                            parCheck = false;
+                        }
                     }
                     #endregion --- 根據車輛來啟動吸盤 ---
 
@@ -264,7 +273,7 @@ namespace PLC_ver1
             // 2025/12/22 Alan : 沒檢查到錯誤時，如果Timer是關著的要再啟動
             else
             {
-                if(!ioTimer.Enabled)
+                if(!ioTimer.Enabled && !suckerTimer.Enabled)
                 {
                     tbTestMsg.Text += "主流程重啟";
                     ioTimer.Start();

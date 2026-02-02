@@ -1657,13 +1657,15 @@ namespace PLC_ver1
         /// <summary>
         /// 自動單的平行運作，會先判斷有沒有需要平行運作(理論上只能用在1 -> 3 跟 2 -> 3)
         /// </summary>
-        private void CallOtherAGV_Auto()
+        private bool CallOtherAGV_Auto()
         {
             string checkSql = @"
-                SELECT TOP 1 *
-                FROM WCS_Task
-                where compid = @compid AND siteid = @siteid AND PLCstart = 'C2 AND wcstono != @wcstono AND wcstosno != @wcstosno '
-                order by allseq";
+                    SELECT TOP 1 *
+                    FROM WCS_Task
+                    WHERE compid = @compid
+                      AND siteid = @siteid
+                      AND NOT (wcstono = @wcstono AND wcstosno = @wcstosno)
+                    ORDER BY allseq ASC";
             using (SqlCommand cmd = new SqlCommand(checkSql, conn))
             {
                 // 加入參數
@@ -1705,29 +1707,40 @@ namespace PLC_ver1
                             mlevelno = Convert.ToInt32(reader["mlevelno"]),
                             mPLCPlate = reader["mPLCPlate"]?.ToString() ?? ""
                         };
-                        // 有讀到資料的話要更新狀態
-                        UpdateOrderStatus(compid, siteid, _taskInfo2.wcstono, _taskInfo2.wcstosno);
                     }
                     else
                     {
-                        return; // 沒有讀到資料 = 不需要平行運行
+                        tbPar.Text += "沒讀到資料";
+                        return true; // 沒有讀到資料 = 不需要平行運行
                     }
                 }                
+            }
+            // 有讀到資料的話要更新狀態
+            if(_taskInfo2 != null)
+            {
+                tbPar.Text += "有讀到資料";
+                UpdateOrderStatus(compid, siteid, _taskInfo2.wcstono, _taskInfo2.wcstosno);
             }
             // 自動單要平行分兩種，一種就是同一個調撥單的下一個項目，一個是不同工單
             // 若是下一筆還是同個調撥單號的話
             if (_taskInfo2 != null && _taskInfo2.wcstono == _taskInfo.wcstono)
-            {
+            {                
                 _taskInfo2.agvid = _taskInfo.agvid == "car1" ? "car2" : "car1"; // 要把車變成相反邊
+                tbPar.Text += $"自動單平行{_taskInfo2.agvid}";
+                UpdateAgvId(compid, siteid, _taskInfo2.wcstono, _taskInfo2.wcstosno, _taskInfo2.agvid); // 更新同筆調撥單下一個項目的agvid欄位
                 bool numberLegit = CheckNumberLegit(_taskInfo2.agvid);
                 if (!numberLegit)
                 {
-                    return;
+                    return false;
                 }
                 bool carDoneWork = CarWorkCheck(_taskInfo2.agvid, "out", _taskInfo2);
                 if (!carDoneWork)
                 {
-                    return;
+                    return false;
+                }
+                else
+                {
+                    return true;
                 }
             }
             // 不同調撥單的情況
@@ -1737,7 +1750,7 @@ namespace PLC_ver1
                 // 兩台車用一樣的 -> 不作業
                 if (_taskInfo2.agvid == _taskInfo.agvid)
                 {
-                    return;
+                    return true;
                 }
                 string nextPLCstart = _taskInfo2.asrstype == "0" ? "C2" : "Y2";
                 // 更新 WCS_Task，主要更新PLCstart(可觀望有無必要)
@@ -1759,13 +1772,50 @@ namespace PLC_ver1
                 bool numberLegit = CheckNumberLegit(_taskInfo2.agvid);
                 if (!numberLegit)
                 {
-                    return;
+                    return false;
                 }
                 bool carDoneWork = CarWorkCheck(_taskInfo2.agvid, "out", _taskInfo2);
                 if (!carDoneWork)
                 {
-                    return;
+                    return false;
                 }
+                else
+                {
+                    return true;
+                }
+            }
+            tbPar.Text += "啥都沒做就return";
+            return false;
+        }
+        /// <summary>
+        /// 更新WCS_Task的agvid欄位，for自動單平行運作
+        /// </summary>
+        /// <param name="compid">公司ID</param>
+        /// <param name="siteid">廠別ID</param>
+        /// <param name="wcstono">調撥單號</param>
+        /// <param name="wcstosno">調撥序號</param>
+        /// <param name="agvid">車號</param>
+        void UpdateAgvId(string compid, string siteid, string wcstono, int wcstosno, string agvid)
+        {
+            string sql = @"
+                UPDATE WCS_Task
+                SET agvid = @agvid,
+                    PLCstart = @PLCstart
+                WHERE compid = @compid
+                  AND siteid = @siteid
+                  AND wcstono = @wcstono
+                  AND wcstosno = @wcstosno";
+
+            using (SqlCommand cmd = new SqlCommand(sql, conn))
+            {
+                cmd.Parameters.AddWithValue("@agvid", agvid);
+                cmd.Parameters.AddWithValue("@PLCstart", "Y2");
+                cmd.Parameters.AddWithValue("@compid", compid);
+                cmd.Parameters.AddWithValue("@siteid", siteid);
+                cmd.Parameters.AddWithValue("@wcstono", wcstono);
+                cmd.Parameters.AddWithValue("@wcstosno", wcstosno);
+
+                cmd.ExecuteNonQuery();
             }
         }
 
