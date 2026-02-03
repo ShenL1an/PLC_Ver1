@@ -40,7 +40,6 @@
             btn_PLCRead = new Button();
             tbCount = new TextBox();
             errorTimer = new System.Windows.Forms.Timer(components);
-            tbPar = new TextBox();
             SuspendLayout();
             // 
             // label15
@@ -87,11 +86,12 @@
             // 
             // tbTestMsg
             // 
-            tbTestMsg.Location = new Point(670, 24);
+            tbTestMsg.Location = new Point(264, 24);
             tbTestMsg.Multiline = true;
             tbTestMsg.Name = "tbTestMsg";
             tbTestMsg.ReadOnly = true;
-            tbTestMsg.Size = new Size(234, 399);
+            tbTestMsg.ScrollBars = ScrollBars.Vertical;
+            tbTestMsg.Size = new Size(328, 399);
             tbTestMsg.TabIndex = 39;
             // 
             // button3
@@ -117,36 +117,27 @@
             // 
             // tbCount
             // 
-            tbCount.Location = new Point(419, 24);
+            tbCount.Location = new Point(621, 24);
             tbCount.Multiline = true;
             tbCount.Name = "tbCount";
             tbCount.ReadOnly = true;
-            tbCount.Size = new Size(234, 399);
+            tbCount.ScrollBars = ScrollBars.Vertical;
+            tbCount.Size = new Size(277, 399);
             tbCount.TabIndex = 42;
             // 
             // errorTimer
             // 
             errorTimer.Interval = 3000;
             // 
-            // tbPar
-            // 
-            tbPar.Location = new Point(264, 24);
-            tbPar.Multiline = true;
-            tbPar.Name = "tbPar";
-            tbPar.ReadOnly = true;
-            tbPar.Size = new Size(149, 399);
-            tbPar.TabIndex = 43;
-            // 
             // MainForm
             // 
             AutoScaleDimensions = new SizeF(7F, 15F);
             AutoScaleMode = AutoScaleMode.Font;
             ClientSize = new Size(932, 492);
-            Controls.Add(tbPar);
             Controls.Add(tbCount);
+            Controls.Add(tbTestMsg);
             Controls.Add(btn_PLCRead);
             Controls.Add(button3);
-            Controls.Add(tbTestMsg);
             Controls.Add(button2);
             Controls.Add(button1);
             Controls.Add(label15);
@@ -170,6 +161,5 @@
         private Button btn_PLCRead;
         private TextBox tbCount;
         private System.Windows.Forms.Timer errorTimer;
-        private TextBox tbPar;
     }
 }

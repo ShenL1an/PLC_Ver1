@@ -325,8 +325,8 @@ namespace PLC_ver1
                 {
                     client.Write("M4000", true);
                 }
-                testMsg += "進來自動化了\r\n";
-                tbTestMsg.Text = testMsg;
+                debugLogger.Clear(); // 開始新任務時清空舊訊息
+                debugLogger.Info("進來自動化了");
 
                 bool isManual = _taskInfo.asrstype == "0"; // 手動單
                 bool car1Active = client.ReadBoolean("M301").Value; // 車一是否正在動作中
@@ -354,8 +354,7 @@ namespace PLC_ver1
                 {
                     taskRunningM = true;
 
-                    testMsg = "進來可以執行手動單了\r\n";
-                    tbTestMsg.Text = testMsg;
+                    debugLogger.Info("進來可以執行手動單了");
 
                     // 判斷存入數字合不合理，不合理直接return，手動單只要傳agvid進去就好
                     bool numberLegit = CheckNumberLegit(_taskInfo.agvid);
@@ -373,8 +372,7 @@ namespace PLC_ver1
                     //用車一執行
                     if (_taskInfo.agvid == "car1")
                     {
-                        testMsg += "進來car1的情況了\r\n";
-                        tbTestMsg.Text = testMsg;
+                        debugLogger.Debug("進來car1的情況了");
 
                         // 手動單只會用到agvid，所以move都直接給out就好
                         carDoneWork = CarWorkCheck(_taskInfo.agvid, "out", _taskInfo);
@@ -382,8 +380,7 @@ namespace PLC_ver1
                         // CarWorkCheck回傳true的話，車上的棧板應該要是目標棧板且已經到達吸盤位置，只有PLCstart是Y的情況要跑吸盤(手動單理論上不可能進來這裡)
                         if (carDoneWork && _taskInfo.PLCstart == "Y")
                         {
-                            testMsg += "準備好要進吸盤了\r\n";
-                            tbTestMsg.Text = testMsg;
+                            debugLogger.Info("準備好要進吸盤了");
                             taskRunningM = false;
                             ioTimer.Stop(); //停止主流程的Timer
                             suckerTimer.Start(); //啟用吸盤作業專屬的Timer(也有專屬的Tick事件)
@@ -391,7 +388,7 @@ namespace PLC_ver1
                         // 如果是要用手動吸盤，就顯示個訊息
                         else if (carDoneWork && _taskInfo.PLCstart == "C")
                         {
-                            testMsg += "此單為C，現場人員作業中\r\n";
+                            debugLogger.Info("此單為C，現場人員作業中");
                             // 2026/1/26 Alan : 實作平行運行的東東
                             // 檢查是否需要平行運行
                             bool parOpeFinish = CallOtherAGV(); 
@@ -399,8 +396,7 @@ namespace PLC_ver1
                             if(parOpeFinish)
                             {
                                 taskRunningM = false;
-                            }                           
-                            tbTestMsg.Text = testMsg;
+                            }
                         }
                         else
                         {
@@ -411,8 +407,7 @@ namespace PLC_ver1
                     //用車二執行
                     else if (_taskInfo.agvid == "car2")
                     {
-                        testMsg += "進來car2的情況了\r\n";
-                        tbTestMsg.Text = testMsg;
+                        debugLogger.Debug("進來car2的情況了");
 
                         // 手動單只會用到agvid，所以move都直接給out就好
                         carDoneWork = CarWorkCheck(_taskInfo.agvid, "out", _taskInfo);
@@ -420,8 +415,7 @@ namespace PLC_ver1
                         // CarWorkCheck回傳true的話，車上的棧板應該要是目標棧板且已經到達吸盤位置，只有PLCstart是Y的情況要跑吸盤(理論上手動單不可能進這裡)
                         if (carDoneWork && _taskInfo.PLCstart == "Y")
                         {
-                            testMsg += "準備好要進吸盤了\r\n";
-                            tbTestMsg.Text = testMsg;
+                            debugLogger.Info("準備好要進吸盤了");
                             taskRunningM = false;
                             ioTimer.Stop(); //停止主流程的Timer
                             suckerTimer.Start(); //啟用吸盤作業專屬的Timer(也有專屬的Tick事件)
@@ -429,7 +423,7 @@ namespace PLC_ver1
                         // 如果是要用手動吸盤，就顯示個訊息
                         else if (carDoneWork && _taskInfo.PLCstart == "C")
                         {
-                            testMsg += "此單為C，現場人員作業中\r\n";
+                            debugLogger.Info("此單為C，現場人員作業中");
                             // 2026/1/26 Alan : 實作平行運行的東東
                             // 檢查是否需要平行運行
                             bool parOpeFinish = CallOtherAGV();
@@ -437,8 +431,7 @@ namespace PLC_ver1
                             if (parOpeFinish)
                             {
                                 taskRunningM = false;
-                            }
-                            tbTestMsg.Text = testMsg;                            
+                            }                            
                         }
                         else
                         {
@@ -456,8 +449,7 @@ namespace PLC_ver1
                 {
                     taskRunningA = true;
 
-                    testMsg = "進來可以執行自動單了\r\n";
-                    tbTestMsg.Text = testMsg;
+                    debugLogger.Info("進來可以執行自動單了");
                     // 檢查數字是否合理，不合理直接return，自動單兩台車的數字都要檢查
                     bool numberLegit = CheckNumberLegit(_taskInfo.agvid) && CheckNumberLegit(_taskInfo.agvidin);
                     if (!numberLegit)
@@ -491,17 +483,14 @@ namespace PLC_ver1
                         //當車一和車二都完成作業才可以往下，只有PLCstart是Y的情況要跑吸盤
                         if (car1DoneWork && car2DoneWork && _taskInfo.PLCstart == "Y")
                         {
-                            testMsg += "準備好要進吸盤了\r\n";
-                            tbTestMsg.Text = testMsg;
-                            taskRunningA = false;
+                            debugLogger.Info("自動單 - car1 準備好要進吸盤了");
                             ioTimer.Stop(); //停止主流程的Timer
                             suckerTimer.Start(); //啟用吸盤作業專屬的Timer(也有專屬的Tick事件)
                         }
                         // 如果是要用手動吸盤，就顯示個訊息
                         else if (car1DoneWork && car2DoneWork && _taskInfo.PLCstart == "C")
                         {
-                            testMsg += "此單為C，現場人員作業中\r\n";
-                            tbTestMsg.Text = testMsg;
+                            debugLogger.Info("自動單 - car1 此單為C，現場人員作業中");
                         }
                         else
                         {
@@ -527,17 +516,14 @@ namespace PLC_ver1
                         //當車一和車二都完成作業才可以往下，只有PLCstart是Y的情況要跑吸盤，只有PLCstart是Y的情況要跑吸盤
                         if (car2DoneWork && car1DoneWork && _taskInfo.PLCstart == "Y")
                         {
-                            testMsg += "準備好要進吸盤了\r\n";
-                            tbTestMsg.Text = testMsg;
-                            taskRunningA = false;
+                            debugLogger.Info("自動單 - car2 準備好要進吸盤了");                            
                             ioTimer.Stop(); //停止主流程的Timer
                             suckerTimer.Start(); //啟用吸盤作業專屬的Timer(也有專屬的Tick事件)
                         }
                         // 如果是要用手動吸盤，就顯示個訊息
                         else if (car2DoneWork && car1DoneWork && _taskInfo.PLCstart == "C")
                         {
-                            testMsg += "此單為C，現場人員作業中\r\n";
-                            tbTestMsg.Text = testMsg;
+                            debugLogger.Info("自動單 - car2 此單為C，現場人員作業中");
                         }
                         else
                         {
@@ -849,7 +835,7 @@ namespace PLC_ver1
                     client.Write(carAddress.aisleAddress_Out, _taskInfo.aisleno);  // 列
                     client.Write(carAddress.bayAddress_Out, _taskInfo.bayno);    // 行
                     client.Write(carAddress.levelAddress_Out, _taskInfo.levelno);  // 層
-                    client.Write("D930", int.Parse(_taskInfo.PLCthickness)); //板厚
+                    //client.Write("D930", int.Parse(_taskInfo.PLCthickness)); //板厚 // 2026/2/3 Alan : 勝泰說板厚等吸盤作業那邊再寫入
 
                     Thread.Sleep(1000); //怕寫太快有問題，這邊sleep一下讓上面的資訊能確實進去
                     ConfirmActivate(carAddress.carActive); //確保啟動車一
@@ -1051,7 +1037,7 @@ namespace PLC_ver1
                     client.Write(carAddress.aisleAddress_Out, _taskInfo.aisleno);  // 列
                     client.Write(carAddress.bayAddress_Out, _taskInfo.bayno);    // 行
                     client.Write(carAddress.levelAddress_Out, _taskInfo.levelno);  // 層
-                    client.Write("D930", int.Parse(_taskInfo.PLCthickness)); //板厚
+                    //client.Write("D930", int.Parse(_taskInfo.PLCthickness)); //板厚 2026/2/3 Alan : 勝泰說板厚等吸盤作業那邊再寫入
 
                     Thread.Sleep(1000); //怕寫太快有問題，這邊sleep一下讓上面的資訊能確實進去
                     ConfirmActivate(carAddress.carActive); //確保啟動車二
@@ -1113,15 +1099,15 @@ namespace PLC_ver1
                 canWriteIn = client.ReadBoolean("M4008").Value;
                 // 2025/11/19 Alan : 有棧板的時候才需要判斷存入數字合不合理
                 havePlate = client.ReadBoolean(carAddress.havePlate).Value;
-                tbTestMsg.Text += $"{agvid} 現在存入 = {aislenoIn}, {baynoIn}, {levelnoIn}, {(canWriteIn ? "能" : "不能")} 寫入\r\n";
+                debugLogger.Debug($"{agvid} 現在存入 = {aislenoIn}, {baynoIn}, {levelnoIn}, {(canWriteIn ? "能" : "不能")} 寫入");
 
                 numberLegit = aislenoIn != 0 && baynoIn != 0 && levelnoIn != 0;
                 if (!numberLegit && havePlate)
                 {
-                    tbTestMsg.Text += $"{agvid}存入數字不合理!\r\n";
+                    debugLogger.Warning($"{agvid}存入數字不合理!");
                     if (!canWriteIn)
                     {
-                        tbTestMsg.Text += "啟動M4008\r\n";
+                        debugLogger.Info("啟動M4008");
                         client.Write("M4008", true);
                         return false;
                     }
@@ -1131,17 +1117,17 @@ namespace PLC_ver1
                         lastAisleno = client.Read<Int16>(carAddress.lastAisleAddress_Out).Value;
                         lastBayno = client.Read<Int16>(carAddress.lastBayAddress_Out).Value;
                         lastLevelno = client.Read<Int16>(carAddress.lastLevelAddress_Out).Value;
-                        tbTestMsg.Text += $"{agvid}上次存入 = {lastAisleno} , {lastBayno}, {lastLevelno}\r\n";
+                        debugLogger.Debug($"{agvid}上次存入 = {lastAisleno} , {lastBayno}, {lastLevelno}");
 
                         lastNumberLegit = lastAisleno != 0 && lastBayno != 0 && lastLevelno != 0;
                         if (!lastNumberLegit)
                         {
-                            tbTestMsg.Text += "上次存入數字不合理!\r\n";
+                            debugLogger.Warning("上次存入數字不合理!");
                             return false;
                         }
                         else
                         {
-                            tbTestMsg.Text += "把上次取出寫入存入中\r\n";
+                            debugLogger.Info("把上次取出寫入存入中");
                             //把上次取出寫入存入
                             client.Write(carAddress.aisleAddress_In_W, lastAisleno);
                             client.Write(carAddress.bayAddress_In_W, lastBayno);
@@ -1163,15 +1149,15 @@ namespace PLC_ver1
                 canWriteIn = client.ReadBoolean("M4008").Value;
                 // 2025/11/19 Alan : 有棧板的時候才需要判斷存入數字合不合理
                 havePlate = client.ReadBoolean(carAddress.havePlate).Value;
-                tbTestMsg.Text += $"{agvid} 現在存入 = {aislenoIn}, {baynoIn}, {levelnoIn}, {(canWriteIn ? "能" : "不能")} 寫入\r\n";
+                debugLogger.Debug($"{agvid} 現在存入 = {aislenoIn}, {baynoIn}, {levelnoIn}, {(canWriteIn ? "能" : "不能")} 寫入");
 
                 numberLegit = aislenoIn != 0 && baynoIn != 0 && levelnoIn != 0;
                 if (!numberLegit && havePlate)
                 {
-                    tbTestMsg.Text += $"{agvid}存入數字不合理!\r\n";
+                    debugLogger.Warning($"{agvid}存入數字不合理!");
                     if (!canWriteIn)
                     {
-                        tbTestMsg.Text += "啟動M4008\r\n";
+                        debugLogger.Info("啟動M4008");
                         client.Write("M4008", true);
                         return false;
                     }
@@ -1181,17 +1167,17 @@ namespace PLC_ver1
                         lastAisleno = client.Read<Int16>(carAddress.lastAisleAddress_Out).Value;
                         lastBayno = client.Read<Int16>(carAddress.lastBayAddress_Out).Value;
                         lastLevelno = client.Read<Int16>(carAddress.lastLevelAddress_Out).Value;
-                        tbTestMsg.Text += $"{agvid}上次存入 = {lastAisleno} , {lastBayno}, {lastLevelno}\r\n";
+                        debugLogger.Debug($"{agvid}上次存入 = {lastAisleno} , {lastBayno}, {lastLevelno}");
 
                         lastNumberLegit = lastAisleno != 0 && lastBayno != 0 && lastLevelno != 0;
                         if (!lastNumberLegit)
                         {
-                            tbTestMsg.Text += "上次存入數字不合理!\r\n";
+                            debugLogger.Warning("上次存入數字不合理!");
                             return false;
                         }
                         else
                         {
-                            tbTestMsg.Text += "把上次取出寫入存入中\r\n";
+                            debugLogger.Info("把上次取出寫入存入中");
                             //把上次取出寫入存入
                             client.Write(carAddress.aisleAddress_In_W, lastAisleno);
                             client.Write(carAddress.bayAddress_In_W, lastBayno);
@@ -1295,7 +1281,7 @@ namespace PLC_ver1
         /// <summary>
         /// 自動單的平行運作，會先判斷有沒有需要平行運作(理論上只能用在1 -> 3 跟 2 -> 3)
         /// </summary>
-        /// <returns>沒讀到資料跟車完成工作是true，其餘皆為false</returns>
+        /// <returns>沒讀到資料(不作業)跟車完成工作是true，其餘皆為false</returns>
         private bool CallOtherAGV_Auto()
         {
             string checkSql = @"
@@ -1349,7 +1335,7 @@ namespace PLC_ver1
                     }
                     else
                     {
-                        tbPar.Text += "沒讀到資料";
+                        debugLogger.Debug("CallOtherAGV_Auto: 沒讀到資料");
                         return true; // 沒有讀到資料 = 不需要平行運行
                     }
                 }                
@@ -1357,7 +1343,7 @@ namespace PLC_ver1
             // 有讀到資料的話要更新狀態
             if(_taskInfo2 != null)
             {
-                tbPar.Text += "有讀到資料";
+                debugLogger.Debug("CallOtherAGV_Auto: 有讀到資料");
                 UpdateOrderStatus(compid, siteid, _taskInfo2.wcstono, _taskInfo2.wcstosno);
             }
             // 自動單要平行分兩種，一種就是同一個調撥單的下一個項目，一個是不同工單
@@ -1365,16 +1351,18 @@ namespace PLC_ver1
             if (_taskInfo2 != null && _taskInfo2.wcstono == _taskInfo.wcstono)
             {                
                 _taskInfo2.agvid = _taskInfo.agvid == "car1" ? "car2" : "car1"; // 要把車變成相反邊
-                tbPar.Text += $"自動單平行{_taskInfo2.agvid}";
+                debugLogger.Info($"自動單平行運作: {_taskInfo2.agvid}");
                 UpdateAgvId(compid, siteid, _taskInfo2.wcstono, _taskInfo2.wcstosno, _taskInfo2.agvid); // 更新同筆調撥單下一個項目的agvid欄位
                 bool numberLegit = CheckNumberLegit(_taskInfo2.agvid);
                 if (!numberLegit)
                 {
                     return false;
                 }
+                debugLogger.Debug($"CallOtherAGV_Auto: 車輛 {_taskInfo2.agvid} 數字合理，準備進車輛檢查");
                 bool carDoneWork = CarWorkCheck(_taskInfo2.agvid, "out", _taskInfo2);
                 if (!carDoneWork)
                 {
+                    debugLogger.Info("CallOtherAGV_Auto: 車輛工作未完成");
                     return false;
                 }
                 else
@@ -1423,7 +1411,7 @@ namespace PLC_ver1
                     return true;
                 }
             }
-            tbPar.Text += "啥都沒做就return";
+            debugLogger.Debug("CallOtherAGV_Auto: 無符合條件，結束");
             return false;
         }        
     }
