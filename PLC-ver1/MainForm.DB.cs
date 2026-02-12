@@ -342,5 +342,89 @@ namespace PLC_ver1
                 }
             }
         }
+        /// <summary>
+        /// 檢查車子是否透過主畫面上方的"呼叫車輛"被呼叫
+        /// </summary>
+        /// <returns>status是Call就是true反之為false</returns>
+        private bool CheckCarCalling()
+        {
+            string checkSql = @"
+                SELECT TOP 1 *
+                FROM WCS_PLC_Status
+                where compid = @compid AND siteid = @siteid AND webstatus = 'Call'";
+            using (SqlCommand cmd = new SqlCommand(checkSql, conn))
+            {
+                // 加入參數
+                cmd.Parameters.AddWithValue("@compid", compid);
+                cmd.Parameters.AddWithValue("@siteid", siteid);
+
+                using (SqlDataReader reader = cmd.ExecuteReader())
+                {
+                    if (reader.Read())
+                    {
+                        return true;
+                    }
+                    else
+                    {
+                        return false;
+                    }
+                }
+            }
+        }
+        /// <summary>
+        /// 從PLC_Status把變數塞滿，有些地方可能要注意會不會出錯，但主要是要拿(用車，列、行、層)
+        /// </summary>
+        private void FillTaskInfoWithStatus()
+        {
+            string sql = @"
+                SELECT TOP 1 *
+                FROM WCS_PLC_Status
+                WHERE compid = @compid AND siteid = @siteid";
+
+            using (SqlCommand cmd = new SqlCommand(sql, conn))
+            {
+                cmd.Parameters.AddWithValue("@compid", compid);
+                cmd.Parameters.AddWithValue("@siteid", siteid);
+
+                using (SqlDataReader reader = cmd.ExecuteReader())
+                {
+                    //上面的sql有select到才會有read
+                    if (reader.Read())
+                    {
+                        _taskInfo = new TaskInfo
+                        {
+                            compid = reader["compid"]?.ToString() ?? "",
+                            siteid = reader["siteid"]?.ToString() ?? "",
+                            aisleno = Convert.ToInt32(reader["aisleno"]),
+                            bayno = Convert.ToInt32(reader["bayno"]),
+                            levelno = Convert.ToInt32(reader["levelno"]),                            
+                            agvid = reader["agvid"]?.ToString() ?? "",
+                            asrstype = "0",
+                            PLCstart = reader["PLCstart"]?.ToString() ?? "",
+                            PLCPlate = "1",
+                            createdate = reader["createdate"] != DBNull.Value
+                                ? (DateTime?)reader["createdate"]
+                                : null,
+                        };
+                    }
+                }
+            }
+        }
+        /// <summary>
+        /// 車子完成呼叫後要呼叫的funcion，主要是清空狀態
+        /// </summary>
+        private void HandalCallCarFinish()
+        {
+            string sql = @"
+                UPDATE WCS_PLC_Status
+                SET webstatus = ''
+                WHERE compid = @compid AND siteid = @siteid";
+            using (SqlCommand cmd = new SqlCommand(sql, conn))
+            {
+                cmd.Parameters.AddWithValue("@compid", compid);
+                cmd.Parameters.AddWithValue("@siteid", siteid);
+                cmd.ExecuteNonQuery();
+            }
+        }
     }
 }

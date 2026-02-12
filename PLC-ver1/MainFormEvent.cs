@@ -261,7 +261,26 @@ namespace PLC_ver1
             {
                 return;
             }
-            #endregion --- 看是否緊急停止 ---
+            #endregion
+
+            #region --- 看是否只是在叫車(主畫面UI上方的"呼叫車輛") ---
+            bool isJustCalling = CheckCarCalling();
+            if(isJustCalling)
+            {
+                debugLogger.Info("從UI主畫面上方的\"呼叫車輛\"進來");
+                FillTaskInfoWithStatus();
+                bool callCarFinish = CarWorkCheck(_taskInfo.agvid, "out", _taskInfo);
+                if (callCarFinish)
+                {
+                    return;
+                }
+                else
+                {
+                    HandalCallCarFinish();
+                    return;
+                }
+            }
+            #endregion
 
             #region --- 讀Task資料 ---
             string sql = @"
@@ -1290,6 +1309,7 @@ namespace PLC_ver1
                     WHERE compid = @compid
                       AND siteid = @siteid
                       AND NOT (wcstono = @wcstono AND wcstosno = @wcstosno)
+                      AND asrstype = '1'
                     ORDER BY allseq ASC";
             using (SqlCommand cmd = new SqlCommand(checkSql, conn))
             {
