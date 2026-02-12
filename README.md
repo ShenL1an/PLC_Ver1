@@ -1,8 +1,22 @@
-﻿# Ping9719.IoT
+# 工業通訊開發指南
 
-### 工业互联网通讯库协议实现，包括主流PLC、ModBus、CIP、MC、FINS......等常用协议。
-##### Iot device communication protocol implementation, including mainstream PLC, ModBus, CIP, MC, FINS...... Such common protocols.
-#
+## 專案架構
+
+這是一個工業物聯網通訊庫，支援多種工業協議（Modbus、PLC、CIP、MC、FINS等）。核心設計採用**通訊管道與設備協議分離**的架構。
+
+### 核心元件
+
+- **Ping9719.IoT/** - 主要通訊庫（多目標框架：net45 + netstandard2.0）
+  - **Communication/** - 通訊基礎層：`ClientBase`抽象類提供TCP/串口/UDP的統一介面
+  - **Modbus/** - Modbus協議實現（RTU/TCP/ASCII）
+  - **PLC/** - 各廠牌PLC客戶端（三菱、西門子、歐姆龍、羅克韋爾、汇川）
+  - **Device/** - 工業設備驅動（氣密、FCT、雷射刻印、RFID、掃碼、螺絲機、焊接機）
+  - **Robot/** - 機器人客戶端（愛普生）
+  - **Algorithm/** - 工業演算法（CRC、LRC、配對算法）
+
+- **PLC-ver1/** - 實際生產應用（WinForms + SQL Server + Mitsubishi PLC）
+- **ConsoleTest/** - 測試專案
+- **Ping9719.IoT.WPF/Avalonia/** - UI控制項庫
 
 ### 全部文档：[doc]
 [查看 "IoT" 文档 ( "IoT" document)](Ping9719.IoT/docs/README.md)   
@@ -16,101 +30,121 @@
 源代码：[Github (主库)](https://github.com/ping9719/IoT)  
 源代码：[Gitee (备用库)](https://gitee.com/ping9719/IoT)   
 #
+## 關鍵設計模式
 
-# 前言、亮点（Merit）
-1.常用设备实现接口“IIoT”可进行读写 
-```CSharp
-client.Read<bool>("abc");//读1个
-client.Read<bool>("abc",5);//读5个
-client.Write<bool>("abc",true);//写值
-client.Write<int>("abc",10,20,30);//写多个
-```
-2.通信管道实现“ClientBase”可实现简单快速的从TCP、串口、UDP、USB等中切换 
-```CSharp
-var type1 = new TcpClient(ip, port);//Tcp方式
-var type2 = new SerialPortClient(portName, baudRate);//串口方式
-var type3 = new UdpClient(ip, port);//Udp方式
+### 1. 通訊管道抽象（ClientBase）
 
-var client1 = new ModbusTcpClient(type1);//使用Tcp方式
-var client2 = new ModbusTcpClient(type2);//使用串口方式
-client1.Client.Open();//打开
-```
-3.客户端“ClientBase”实现事件，ReceiveMode多种接受模式
-```CSharp
-ClientBase client1 = new TcpClient(ip, port);//Tcp方式
-//重要！！！连接模式是非常重要的功能，有3种模式 
-client1.ConnectionMode = ConnectionMode.None;//手动。需要自己去打开和关闭，此方式比较灵活。
-client1.ConnectionMode = ConnectionMode.AutoOpen;//自动打开。没有执行Open()时每次发送和接受会自动打开和关闭，比较合适需要短链接的场景，如需要临时的长链接也可以调用Open()后在Close()。
-client1.ConnectionMode = ConnectionMode.AutoReconnection;//自动断线重连。在执行了Open()后，如果检测到断开后会自动打开，比较合适需要长链接的场景。调用Close()将不再重连。
-client1.Opened = (a) =>{Log.AddLog("链接成功")};
-client1.Closed = (a,b) =>{Log.AddLog("关闭成功")};
-client1.Received = (a,b) =>{Log.AddLog("收到消息"+b)};
-client1.Open();
+所有設備協議通過`ClientBase`抽象類實現傳輸層切換：
 
-client1.Send("abc");//发送
-client1.Receive();//等待并接受
-client1.Receive(ReceiveMode.ParseToString("\n", 5000));//接受字符串结尾为\n的，超时为5秒 
-client1.SendReceive("abc", ReceiveMode.ParseToString("\n", 5000));//发送并接受 ，超时为5秒 
-```
-4.返回为“IoTResult”，内置了异常处理等信息
-```CSharp
-var info = client.Read<bool>("abc");
-if (info.IsSucceed)//应该判断后在取值
-{ var val = info.Value; }
-else
-{ var err = info.ErrorText; }
+```csharp
+// 同一設備可用TCP或串口通訊
+var client1 = new ModbusTcpClient(new TcpClient(ip, port));
+var client2 = new ModbusTcpClient(new SerialPortClient(portName, baudRate));
 ```
 
-# Ping9719.IoT
-- [通讯 (Communication)]
-    - TcpClient
-    - TcpServer （待开发） 
-    - SerialPortClient
-    - UdpClient （待开发） 
-    - UdpServer （待开发） 
-    - HttpServer （待开发） 
-    - MqttClient （待开发） 
-    - MqttServer （待开发） 
-- [Modbus]
-    - ModbusRtuClient
-    - ModbusTcpClient
-    - ModbusAsciiClient
-- [PLC]
-    - 罗克韦尔 (AllenBradleyCipClient) （进行中）   
-    - 汇川 (InovanceModbusTcpClient)
-    - 三菱 (MitsubishiMcClient)
-    - 欧姆龙 (OmronFinsClient,OmronCipClient)
-    - 西门子 (SiemensS7Client)
-- [机器人 (Robot)]
-    - 爱普生 (EpsonRobot) （进行中） 
-- [算法 (Algorithm)]
-    - CRC
-    - LRC
-    - 傅立叶算法(Fourier) （待开发） 
-    - 配对算法(GaleShapleyAlgorithm)
-    - PID （待开发） 
-    - RSA （待开发） 
-- [设备和仪器 (Device)]
-    - 气密检测 (Airtight)
-        - 科斯莫气密检测 (CosmoAirtight)
-    - Fct
-        - 盟讯电子 (MengXunFct)
-    - 激光刻印 (Mark)
-        - 大族激光刻印 (DaZhuMark)
-        - 华普激光刻印 (HuaPuMark)
-    - 无线射频 (Rfid)
-        - 倍加福Rfid (BeiJiaFuRfid)
-        - 泰和森Rfid (TaiHeSenRfid)
-        - 万全Rfid (WanQuanRfid)
-    - 扫码枪 (Scanner)
-        - 霍尼韦尔扫码器 (HoneywellScanner)
-        - 民德扫码器 (MindeoScanner)
-    - 螺丝机 (Screw)
-        - 快克螺丝机 (KuaiKeDeskScrew,KuaiKeScrew,KuaiKeTcpScrew)（不推荐） 
-        - 米勒螺丝机 (MiLeScrew)
-    - 温控 (TemperatureControl)
-        - 快克温控 (KuaiKeTemperatureControl)（不推荐） 
-    - 焊接机 (Weld)
-        - 快克焊接机 (KuaiKeWeld)（不推荐） 
-    - 扩展 (Rests)
-        - 1.如何使用自定义协议 (Use a custom protocol)
+**ConnectionMode三種模式**：
+- `None` - 手動管理連線（需要自行Open/Close）
+- `AutoOpen` - 自動短連線（每次Send/Receive自動打開並關閉）
+- `AutoReconnection` - 自動斷線重連（適合長連線，調用Open後會自動重連）
+
+### 2. 統一的IIoT介面
+
+所有設備客戶端實現`IIoT`介面，提供統一的Read/Write方法：
+
+```csharp
+// 泛型讀寫支援bool/int/float等類型
+client.Read<bool>("M100");           // 讀取單一位址
+client.Read<int>("D200", 5);         // 讀取5個連續位址
+client.Write("M100", true);          // 寫入單一值
+client.Write("D200", 10, 20, 30);    // 寫入多個值
+```
+
+### 3. IoTResult統一返回結果
+
+**所有操作必須檢查`IsSucceed`**：
+
+```csharp
+var result = client.Read<bool>("M100");
+if (result.IsSucceed) {
+    var value = result.Value;
+} else {
+    var error = result.ErrorText;     // 錯誤訊息
+    var request = result.RequestText;  // 請求報文（16進制字串）
+    var response = result.ResponseText; // 響應報文
+}
+```
+
+`IoTResult`包含：
+- `IsSucceed` - 成功標誌
+- `Value` / `Values` - 返回值
+- `ErrorText` - 錯誤訊息
+- `Requests/Responses` - 原始報文（byte[]列表）
+- `RequestText/ResponseText` - 報文16進制字串（用空格分隔）
+- `StartTime/EndTime/TimeConsuming` - 執行時間統計
+
+## PLC地址格式
+
+每種PLC有不同的地址格式：
+
+- **三菱MC協議** (PLC-ver1使用)：`M100`、`D200`、`X10`、`Y20`
+- **Modbus**：`s=2;x=3;100`（站號=2;功能碼=3;地址=100）
+- **西門子S7**：`DB1.DBW100`、`M100.0`
+
+## 開發實踐
+
+### 新增設備客戶端
+
+1. 在`Device/`或`PLC/`下創建新類，實現`IIoT`介面
+2. 構造函數接收`ClientBase`參數，設定通訊參數：
+   ```csharp
+   Client.TimeOut = 1500;
+   Client.ReceiveMode = ReceiveMode.ParseTime(); // 或其他模式
+   Client.ConnectionMode = ConnectionMode.AutoReconnection;
+   ```
+3. 實現Read/Write方法，組裝協議報文，使用`Client.SendReceive()`發送
+
+### ReceiveMode接收模式
+
+- `ParseByteAll()` - 接收所有緩衝區數據
+- `ParseTime(ms)` - 接收指定時間內的數據（默認200ms）
+- `ParseByteLength(length)` - 接收固定長度
+- `ParseToString(endMark, timeout)` - 接收到特定結束符
+
+### 字節序轉換（EndianFormat）
+
+處理不同設備的字節序：`ABCD`、`BADC`、`CDAB`、`DCBA`
+使用`EndianConversion`類進行轉換。
+
+### PLC-ver1應用範例
+
+- **Timer輪詢模式**：使用多個Timer分別處理主流程、吸盤、錯誤讀取
+- **PlcMapping.cs**：定義PLC地址映射配置類（CarConfig、SuckerConfig等）
+- **appsettings.json**：配置PLC IP/端口、資料庫連接字串、輪詢間隔
+- **UILogger模式**：自訂Logger將PLC狀態即時輸出到TextBox
+
+## 建置與測試
+
+```powershell
+# 建置解決方案
+dotnet build Ping9719.IoT.sln
+
+# 建置核心庫（多目標框架）
+dotnet build Ping9719.IoT\Ping9719.IoT.csproj
+
+# 執行測試專案
+dotnet run --project ConsoleTest\ConsoleTest.csproj
+```
+
+## 常見陷阱
+
+1. **不檢查IsSucceed** - 直接取Value會在失敗時拋出異常
+2. **ConnectionMode設定錯誤** - 長連線設備用None會導致頻繁連線/斷線
+3. **ReceiveMode不匹配** - ParseTime時間太短會截斷報文，太長會降低性能
+4. **字節序錯誤** - 讀取多字節數據時未匹配設備的EndianFormat
+5. **PLC地址格式錯誤** - 不同協議的地址格式差異大，需查閱對應文檔
+
+## 外部依賴
+
+- **Microsoft.Data.SqlClient** - SQL Server資料庫存取（PLC-ver1）
+- **System.IO.Ports** - 串口通訊（僅netstandard2.0需要）
+- 無其他第三方依賴，保持輕量
