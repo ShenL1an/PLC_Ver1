@@ -270,7 +270,7 @@ namespace PLC_ver1
                 debugLogger.Info("從UI主畫面上方的\"呼叫車輛\"進來");
                 FillTaskInfoWithStatus();
                 bool callCarFinish = CarWorkCheck(_taskInfo.agvid, "out", _taskInfo);
-                if (callCarFinish)
+                if (!callCarFinish)
                 {
                     return;
                 }
