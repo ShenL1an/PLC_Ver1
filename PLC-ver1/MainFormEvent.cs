@@ -267,9 +267,13 @@ namespace PLC_ver1
             bool isJustCalling = CheckCarCalling();
             if(isJustCalling)
             {
-                debugLogger.Info("從UI主畫面上方的\"呼叫車輛\"進來");
+                pcUsing = client.ReadBoolean("M4000").Value;
+                if (!pcUsing)
+                {
+                    client.Write("M4000", true);
+                }
                 FillTaskInfoWithStatus();
-                bool callCarFinish = CarWorkCheck(_taskInfo.agvid, "out", _taskInfo);
+                bool callCarFinish = CarWorkCheck(_taskInfo.agvid, "out", _taskInfo, false); // 2026/3/18 Alan 只有叫車就先不要寫Log
                 if (!callCarFinish)
                 {
                     return;
@@ -596,6 +600,11 @@ namespace PLC_ver1
                         client.Write("M4008", false); // 勝泰說在這裡把"是否可以寫入存入"的筏關掉
                         return;
                     }
+                    // 每跑一次都確認一下是否有錯誤或是不是轉手動，是的話離開，剩下的讓errorTimer去解決
+                    else if(client.ReadBoolean("M150").Value || client.ReadBoolean("M4013").Value)
+                    {
+                        return;
+                    }
                 }
             }
             //車二
@@ -611,6 +620,11 @@ namespace PLC_ver1
                     {
                         client.Write(car2Address.carActive, false);
                         client.Write("M4008", false); // 勝泰說在這裡把"是否可以寫入存入"的筏關掉
+                        return;
+                    }
+                    // 每跑一次都確認一下是否有錯誤或是不是轉手動，是的話離開，剩下的讓errorTimer去解決
+                    else if(client.ReadBoolean("M150").Value || client.ReadBoolean("M4013").Value)
+                    {
                         return;
                     }
                 }
@@ -629,6 +643,11 @@ namespace PLC_ver1
                         client.Write(car1Address.moveToBack, false);
                         return;
                     }
+                    // 每跑一次都確認一下是否有錯誤或是不是轉手動，是的話離開，剩下的讓errorTimer去解決
+                    else if(client.ReadBoolean("M150").Value || client.ReadBoolean("M4013").Value)
+                    {
+                        return;
+                    }
                 }
             }
             //移動車一到中間位置
@@ -643,6 +662,11 @@ namespace PLC_ver1
                     if (client.ReadBoolean(car1Address.carWorking).Value == true)
                     {
                         client.Write(car1Address.moveToMiddle, false);
+                        return;
+                    }
+                    // 每跑一次都確認一下是否有錯誤或是不是轉手動，是的話離開，剩下的讓errorTimer去解決
+                    else if(client.ReadBoolean("M150").Value || client.ReadBoolean("M4013").Value)
+                    {
                         return;
                     }
                 }
@@ -661,6 +685,11 @@ namespace PLC_ver1
                         client.Write(car2Address.moveToBack, false);
                         return;
                     }
+                    // 每跑一次都確認一下是否有錯誤或是不是轉手動，是的話離開，剩下的讓errorTimer去解決
+                    else if(client.ReadBoolean("M150").Value || client.ReadBoolean("M4013").Value)
+                    {
+                        return;
+                    }
                 }
             }
             //移動車二到中間位置
@@ -675,6 +704,11 @@ namespace PLC_ver1
                     if (client.ReadBoolean(car2Address.carWorking).Value == true)
                     {
                         client.Write(car2Address.moveToMiddle, false);
+                        return;
+                    }
+                    // 每跑一次都確認一下是否有錯誤或是不是轉手動，是的話離開，剩下的讓errorTimer去解決
+                    else if(client.ReadBoolean("M150").Value || client.ReadBoolean("M4013").Value)
+                    {
                         return;
                     }
                 }
@@ -694,6 +728,11 @@ namespace PLC_ver1
                         suckerWorking = true;
                         return;
                     }
+                    // 每跑一次都確認一下是否有錯誤或是不是轉手動，是的話離開，剩下的讓errorTimer去解決
+                    else if(client.ReadBoolean("M150").Value || client.ReadBoolean("M4013").Value)
+                    {
+                        return;
+                    }
                 }
             }
             //吸盤車二到車三
@@ -709,6 +748,11 @@ namespace PLC_ver1
                     {
                         client.Write(suckerAddress.twoToThree, false);
                         suckerWorking = true;
+                        return;
+                    }
+                    // 每跑一次都確認一下是否有錯誤或是不是轉手動，是的話離開，剩下的讓errorTimer去解決
+                    else if(client.ReadBoolean("M150").Value || client.ReadBoolean("M4013").Value)
+                    {
                         return;
                     }
                 }
@@ -728,6 +772,11 @@ namespace PLC_ver1
                         suckerWorking = true;
                         return;
                     }
+                    // 每跑一次都確認一下是否有錯誤或是不是轉手動，是的話離開，剩下的讓errorTimer去解決
+                    else if(client.ReadBoolean("M150").Value || client.ReadBoolean("M4013").Value)
+                    {
+                        return;
+                    }
                 }
             }
             //吸盤車二到車一
@@ -745,6 +794,11 @@ namespace PLC_ver1
                         suckerWorking = true;
                         return;
                     }
+                    // 每跑一次都確認一下是否有錯誤或是不是轉手動，是的話離開，剩下的讓errorTimer去解決
+                    else if(client.ReadBoolean("M150").Value || client.ReadBoolean("M4013").Value)
+                    {
+                        return;
+                    }
                 }
             }
 
@@ -756,7 +810,7 @@ namespace PLC_ver1
         /// <param name="carid">要檢查的ID</param>
         /// <param name="move">如果carid傳入的是agvid請填out，agvidin請填in</param>
         /// <returns>當車取到指定棧板且到達吸盤位置時回傳true</returns>
-        private bool CarWorkCheck(string carid, string move, TaskInfo _taskInfo)
+        private bool CarWorkCheck(string carid, string move, TaskInfo _taskInfo, bool writeLog = true)
         {
             //判斷車上的棧板是否為目標要的
             bool SameLocation = false;
@@ -819,7 +873,6 @@ namespace PLC_ver1
             // agvid是一車的時候
             if (carid == "car1" && move == "out")
             {
-
                 // 判斷車上是否有棧板
                 havePlate = client.ReadBoolean(carAddress.havePlate).Value;
 
@@ -858,7 +911,10 @@ namespace PLC_ver1
 
                     Thread.Sleep(1000); //怕寫太快有問題，這邊sleep一下讓上面的資訊能確實進去
                     ConfirmActivate(carAddress.carActive); //確保啟動車一
-                    log.WriteWCSLog(_taskInfo, conn, "啟動車"); // 啟動車後要寫log
+                    if(writeLog)
+                    {
+                        log.WriteWCSLog(_taskInfo, conn, "啟動車"); // 啟動車後要寫log
+                    }                   
                     return false;
                 }
                 // 車抵達想要位置且車上有棧板且棧板是我們需要的就回傳true
@@ -925,7 +981,10 @@ namespace PLC_ver1
 
                     Thread.Sleep(1000); //怕寫太快有問題，這邊sleep一下讓上面的資訊能確實進去
                     ConfirmActivate(carAddress.carActive); //確保啟動車二
-                    log.WriteWCSLog(_taskInfo, conn, "啟動車"); // 啟動車後要寫log
+                    if (writeLog)
+                    {
+                        log.WriteWCSLog(_taskInfo, conn, "啟動車"); // 啟動車後要寫log
+                    }
                     return false;
                 }
                 // 車抵達想要位置且車上有棧板且棧板是我們需要的就回傳true
@@ -992,7 +1051,10 @@ namespace PLC_ver1
 
                     Thread.Sleep(1000); //怕寫太快有問題，這邊sleep一下讓上面的資訊能確實進去
                     ConfirmActivate(carAddress.carActive); //確保啟動車一
-                    log.WriteWCSLog(_taskInfo, conn, "啟動車"); // 啟動車後要寫log
+                    if (writeLog)
+                    {
+                        log.WriteWCSLog(_taskInfo, conn, "啟動車"); // 啟動車後要寫log
+                    }
                     return false;
                 }
                 // 車抵達想要位置且車上有棧板且棧板是我們需要的就回傳true
@@ -1060,7 +1122,10 @@ namespace PLC_ver1
 
                     Thread.Sleep(1000); //怕寫太快有問題，這邊sleep一下讓上面的資訊能確實進去
                     ConfirmActivate(carAddress.carActive); //確保啟動車二
-                    log.WriteWCSLog(_taskInfo, conn, "啟動車"); // 啟動車後要寫log
+                    if (writeLog)
+                    {
+                        log.WriteWCSLog(_taskInfo, conn, "啟動車"); // 啟動車後要寫log
+                    }
                     return false;
                 }
                 // 車抵達想要位置且車上有棧板且棧板是我們需要的就回傳true

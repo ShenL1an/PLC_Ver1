@@ -400,8 +400,9 @@ namespace PLC_ver1
                             levelno = Convert.ToInt32(reader["levelno"]),                            
                             agvid = reader["agvid"]?.ToString() ?? "",
                             asrstype = "0",
-                            PLCstart = reader["PLCstart"]?.ToString() ?? "",
+                            PLCstart = "C",
                             PLCPlate = "1",
+                            mPLCPlate = "1",
                             createdate = reader["createdate"] != DBNull.Value
                                 ? (DateTime?)reader["createdate"]
                                 : null,
