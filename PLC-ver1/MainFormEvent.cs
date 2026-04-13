@@ -913,13 +913,28 @@ namespace PLC_ver1
                     ConfirmActivate(carAddress.carActive); //確保啟動車一
                     if(writeLog)
                     {
-                        log.WriteWCSLog(_taskInfo, conn, "啟動車"); // 啟動車後要寫log
+                        log.WriteWCSLog(_taskInfo, conn, "啟動車一"); // 啟動車後要寫log
                     }                   
+                    return false;
+                }
+                // 檢查車一是否正在動作中並記錄一次
+                else if (carActive && !car1WorkingLogged)
+                {
+                    if (writeLog)
+                    {
+                        log.WriteWCSLog(_taskInfo, conn, "車一動作中");
+                        car1WorkingLogged = true;
+                    }
                     return false;
                 }
                 // 車抵達想要位置且車上有棧板且棧板是我們需要的就回傳true
                 else if (havePlate && sameLocation && carArrive)
                 {
+                    if (writeLog)
+                    {
+                        log.WriteWCSLog(_taskInfo, conn, "車一動作完成");
+                        car1WorkingLogged = false; // 重置車一動作中記錄flag
+                    }
                     return true;
                 }
                 // 車有想要的棧板且沒有在動作(代表他在外面)，而且他沒有在上面被return True，代表他停錯位置了，要移動他到對的位置
@@ -983,13 +998,28 @@ namespace PLC_ver1
                     ConfirmActivate(carAddress.carActive); //確保啟動車二
                     if (writeLog)
                     {
-                        log.WriteWCSLog(_taskInfo, conn, "啟動車"); // 啟動車後要寫log
+                        log.WriteWCSLog(_taskInfo, conn, "啟動車二"); // 啟動車後要寫log
+                    }
+                    return false;
+                }
+                // 檢查車二是否正在動作中並記錄一次
+                else if (carActive && !car2WorkingLogged)
+                {
+                    if (writeLog)
+                    {
+                        log.WriteWCSLog(_taskInfo, conn, "車二動作中");
+                        car2WorkingLogged = true;
                     }
                     return false;
                 }
                 // 車抵達想要位置且車上有棧板且棧板是我們需要的就回傳true
                 else if (havePlate && sameLocation && carArrive)
                 {
+                    if (writeLog)
+                    {
+                        log.WriteWCSLog(_taskInfo, conn, "車二動作完成");
+                        car2WorkingLogged = false; // 重置車二動作中記錄flag
+                    }
                     return true;
                 }
                 // 車有想要的棧板且沒有在動作(代表他在外面)，而且他沒有在上面被return True，代表他停錯位置了，要移動他到對的位置
@@ -1053,13 +1083,28 @@ namespace PLC_ver1
                     ConfirmActivate(carAddress.carActive); //確保啟動車一
                     if (writeLog)
                     {
-                        log.WriteWCSLog(_taskInfo, conn, "啟動車"); // 啟動車後要寫log
+                        log.WriteWCSLog(_taskInfo, conn, "啟動車一"); // 啟動車後要寫log
+                    }
+                    return false;
+                }
+                // 檢查車一是否正在動作中並記錄一次
+                else if (carActive && !car1WorkingLogged)
+                {
+                    if (writeLog)
+                    {
+                        log.WriteWCSLog(_taskInfo, conn, "車一動作中");
+                        car1WorkingLogged = true;
                     }
                     return false;
                 }
                 // 車抵達想要位置且車上有棧板且棧板是我們需要的就回傳true
                 else if (havePlate && sameLocation && carArrive)
                 {
+                    if (writeLog)
+                    {
+                        log.WriteWCSLog(_taskInfo, conn, "車一動作完成");
+                        car1WorkingLogged = false; // 重置車一動作中記錄flag
+                    }
                     return true;
                 }
                 // 車有想要的棧板且沒有在動作(代表他在外面)，而且他沒有在上面被return True，代表他停錯位置了，要移動他到對的位置
@@ -1086,6 +1131,9 @@ namespace PLC_ver1
             {
                 //判斷車上是否有棧板
                 havePlate = client.ReadBoolean(carAddress.havePlate).Value;
+
+                // 車是否正在動作中
+                carActive = client.ReadBoolean(carAddress.carWorking).Value;
 
                 // 車是否抵達吸盤位置
                 carArriveMid = client.ReadBoolean(carAddress.carArriveMid).Value;
@@ -1124,13 +1172,28 @@ namespace PLC_ver1
                     ConfirmActivate(carAddress.carActive); //確保啟動車二
                     if (writeLog)
                     {
-                        log.WriteWCSLog(_taskInfo, conn, "啟動車"); // 啟動車後要寫log
+                        log.WriteWCSLog(_taskInfo, conn, "啟動車二"); // 啟動車後要寫log
+                    }
+                    return false;
+                }
+                // 檢查車二是否正在動作中並記錄一次
+                else if (carActive && !car2WorkingLogged)
+                {
+                    if (writeLog)
+                    {
+                        log.WriteWCSLog(_taskInfo, conn, "車二動作中");
+                        car2WorkingLogged = true;
                     }
                     return false;
                 }
                 // 車抵達想要位置且車上有棧板且棧板是我們需要的就回傳true
                 else if (havePlate && sameLocation && carArrive)
                 {
+                    if (writeLog)
+                    {
+                        log.WriteWCSLog(_taskInfo, conn, "車二動作完成");
+                        car2WorkingLogged = false; // 重置車二動作中記錄flag
+                    }
                     return true;
                 }
                 // 車有想要的棧板且沒有在動作(代表他在外面)，而且他沒有在上面被return True，代表他停錯位置了，要移動他到對的位置

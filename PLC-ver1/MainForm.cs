@@ -113,6 +113,9 @@ namespace PLC_ver1
      
         public bool suckerWorking = false; //吸盤是否正在作業用的flag(避免重複寫入)
         public bool parCheck = false; // 是否平行檢查旗標
+        public bool car1WorkingLogged = false; // 車一動作中是否已記錄
+        public bool car2WorkingLogged = false; // 車二動作中是否已記錄
+        public bool suckerWorkingLogged = false; // 吸盤動作中是否已記錄
 
         public void SuckerRead(object sender, EventArgs e)
         {
@@ -169,6 +172,7 @@ namespace PLC_ver1
 
                         countLogger.Append($"吸盤完成動作!    已完成數量 : {_taskInfo.alrqty} {(_taskInfo.movetype == 1 ? "入庫數量" : "出庫數量")} {(_taskInfo.alrqty == _taskInfo.qty ? "完成" : "未完成")}\r\n");
                         suckerWorking = false; //吸盤完成所以把此變數變為false，才有辦法再下啟動吸盤
+                        suckerWorkingLogged = false; // 重置吸盤動作中記錄flag
                         // 如果是自動單且沒有平行運作的情況，也重置 flag
                         if (_taskInfo.asrstype == "1" && !parCheck)
                         {
@@ -203,6 +207,7 @@ namespace PLC_ver1
                     {
                         debugLogger.Info($"啟動吸盤{suckerAddress.oneToTwo}");
                         ConfirmActivate(suckerAddress.oneToTwo); //啟動吸盤
+                        log.WriteWCSLog(_taskInfo, conn, "吸盤啟動");
                         plcAction = 1; //PLC動作變為1(吸盤做動)
                         suckerWorking = true;
                     }
@@ -211,6 +216,7 @@ namespace PLC_ver1
                     {
                         debugLogger.Info($"啟動吸盤{suckerAddress.twoToOne}");
                         ConfirmActivate(suckerAddress.twoToOne); //啟動吸盤
+                        log.WriteWCSLog(_taskInfo, conn, "吸盤啟動");
                         plcAction = 1; //PLC動作變為1(吸盤做動)
                         suckerWorking = true;
                     }
@@ -219,6 +225,7 @@ namespace PLC_ver1
                     {
                         debugLogger.Info($"啟動吸盤{suckerAddress.oneToThree}");
                         ConfirmActivate(suckerAddress.oneToThree);
+                        log.WriteWCSLog(_taskInfo, conn, "吸盤啟動");
                         parCheck = true;                     
                         plcAction = 1; //PLC動作變為1(吸盤做動)
                         suckerWorking = true;
@@ -228,6 +235,7 @@ namespace PLC_ver1
                     {
                         debugLogger.Info($"啟動吸盤{suckerAddress.twoToThree}");
                         ConfirmActivate(suckerAddress.twoToThree);
+                        log.WriteWCSLog(_taskInfo, conn, "吸盤啟動");
                         parCheck = true;
                         plcAction = 1; //PLC動作變為1(吸盤做動)
                         suckerWorking = true;
@@ -243,6 +251,14 @@ namespace PLC_ver1
                     }
                     #endregion --- 根據車輛來啟動吸盤 ---
 
+                    // 檢查吸盤是否正在動作中並記錄一次
+                    bool suckerActive = client.ReadBoolean(suckerAddress.isWorking).Value;
+                    if (suckerActive && !suckerWorkingLogged)
+                    {
+                        log.WriteWCSLog(_taskInfo, conn, "吸盤動作中");
+                        suckerWorkingLogged = true;
+                    }
+
                     bool finishOnce = client.ReadBoolean(suckerAddress.finishOnce).Value;
                     debugLogger.Debug($"在檢查吸盤是否完成: {(finishOnce ? "是" : "否")}");
                     if (finishOnce)
@@ -252,6 +268,7 @@ namespace PLC_ver1
                         log.WriteWCSLog(_taskInfo, conn, "吸盤完成一次"); // 吸盤完成後要寫一次log
                         countLogger.Append($"吸盤完成動作!    {_taskInfo.wcstono}已完成數量 : {_taskInfo.alrqty} {(_taskInfo.movetype == 1 ? "入庫數量" : "出庫數量")} {(_taskInfo.alrqty == _taskInfo.qty ? "完成" : "未完成")}\r\n");
                         suckerWorking = false; //吸盤完成所以把此變數變為false，才有辦法再下啟動吸盤
+                        suckerWorkingLogged = false; // 重置吸盤動作中記錄flag
                         //若還沒達到這單需要的數量的情況
                         if (_taskInfo.alrqty != _taskInfo.qty)
                         {
